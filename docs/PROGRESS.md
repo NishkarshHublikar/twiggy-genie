@@ -11,3 +11,14 @@
 ### Next
 
 Day 02 covers accounts and profiles.
+
+## 2026-12-24 · Day 02
+
+- Added a food profile page with delivery address, city, diet, allergens and default budget.
+- Saved preferences in browser storage and restored the selected city on return.
+- Added form validation and tests for saved preferences.
+- Verified with `npm test` and `npm run build`.
+
+### Remaining
+
+Account creation, login, server-side profile persistence and the evaluation token endpoint are still pending. Browser preferences are local to the current browser.

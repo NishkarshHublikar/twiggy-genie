@@ -29,3 +29,13 @@ export interface Catalogue {
   restaurants: Restaurant[]
   dishes: Dish[]
 }
+
+export type Diet = 'veg' | 'jain' | 'eggetarian' | 'nonveg'
+
+export interface FoodProfile {
+  address: string
+  city: string
+  diet: Diet
+  allergens: string[]
+  budget: number
+}

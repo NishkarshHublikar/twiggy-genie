@@ -5,7 +5,7 @@ The guide estimates roughly seven working days. These are planning estimates and
 | Day | Milestone | Completion check |
 | --- | --- | --- |
 | 01 | Setup and catalogue | Dataset queryable, catalogue browser and tests working |
-| 02 | Accounts and profiles | Profile flow and test-token contract available |
+| 02 | Accounts and profiles | Browser profile form complete. Account integration and test-token contract pending |
 | 03 | Commerce | Search, cart and order lifecycle working |
 | 04 | Ordering rules | Required ordering constraints covered by tests |
 | 05 | MCP | Eight tools available through the MCP endpoint |

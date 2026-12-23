@@ -8,6 +8,8 @@ The React and TypeScript web app calls a Node.js catalogue API. The API reads th
 React catalogue → /api catalogue routes → dataset
 ```
 
+The food profile form currently saves preferences in the browser and restores them on return. Server-side profiles remain planned.
+
 ## Planned components
 
 - Persistent profiles, carts and orders.

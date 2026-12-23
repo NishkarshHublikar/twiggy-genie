@@ -101,6 +101,28 @@ h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -1.4px; }
 .log-number { font: 22px var(--serif); color: #74805e; }
 .log-row h2 { font-size: 24px; margin: 0 0 3px; }
 .log-status { margin-left: auto; font-size: 12px; color: var(--muted); }
+.profile-page { max-width: 780px; padding: 16px 0; }
+.profile-page h1 { font: 400 44px/1.1 var(--serif); letter-spacing: -1.8px; margin: 5px 0; }
+.profile-intro { color: var(--muted); margin: 8px 0 24px; }
+.profile-form { display: grid; gap: 22px; }
+.profile-section { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: #fffdf7; padding: 18px 22px 22px; }
+.profile-section legend { font: 400 23px var(--serif); padding: 0 6px; }
+.profile-step { font: 700 11px "Segoe UI", Arial, sans-serif; color: #68764e; letter-spacing: 1px; margin-right: 5px; }
+.profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.form-field { display: grid; gap: 7px; font-size: 14px; font-weight: 600; }
+.form-field input, .form-field select { width: 100%; min-height: 44px; border: 1px solid #cfd2c2; border-radius: 6px; background: #f9f6ee; padding: 10px 12px; font-weight: 400; }
+.form-field select { appearance: auto; }
+.allergen-heading { margin: 20px 0 9px; font-size: 14px; font-weight: 700; }
+.allergen-heading span { font-weight: 400; color: var(--muted); margin-left: 5px; }
+.allergen-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.allergen { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 14px; cursor: pointer; }
+.allergen.selected { background: #e6e8d9; border-color: #a6b497; }
+.allergen input { accent-color: #35533b; margin: 0; }
+.profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.primary-button { display: inline-flex; align-items: center; gap: 9px; background: #244a36; color: #f6edcf; border-radius: 7px; padding: 12px 17px; font-weight: 600; }
+.save-status { font-size: 14px; color: #496642; }
+.form-errors { border-left: 3px solid #a65332; padding-left: 12px; color: #864025; }
+.form-errors p { margin: 3px 0; font-size: 14px; }
 @media (max-width: 760px) {
   .header-inner, .shell, .site-footer { width: calc(100% - 32px); }
   .header-inner { height: auto; min-height: 72px; flex-wrap: wrap; padding: 12px 0; gap: 10px; }
@@ -126,5 +148,7 @@ h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -1.4px; }
   .filters { flex-direction: column; }
   .search-field { min-height: 44px; }
   .section-heading h2 { font-size: 34px; }
+  .profile-fields { grid-template-columns: 1fr; }
+  .profile-section { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

@@ -3,17 +3,24 @@ import { createRoot } from 'react-dom/client'
 import { filterRestaurants, loadCatalogue } from './catalogue'
 import { BrandMark, CuisineMark, PlateIllustration } from './Illustrations'
 import { Icon } from './Icons'
+import { ProfilePage } from './ProfilePage'
+import { readSavedProfile } from '../../../packages/shared/src/profile'
+import type { FoodProfile } from '../../../packages/shared/src/types'
 import type { Catalogue, Restaurant } from './types'
 import './styles.css'
 
 function App() {
+  const [profile, setProfile] = useState(() => {
+    try { return readSavedProfile(localStorage.getItem('twiggy-food-profile')) }
+    catch { return readSavedProfile(null) }
+  })
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
   const [error, setError] = useState('')
-  const [city, setCity] = useState('Bengaluru')
+  const [city, setCity] = useState(profile.city)
   const [cuisine, setCuisine] = useState('All cuisines')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Restaurant | null>(null)
-  const [page, setPage] = useState<'catalogue' | 'log'>('catalogue')
+  const [page, setPage] = useState<'catalogue' | 'profile' | 'log'>('catalogue')
   const [limit, setLimit] = useState(9)
 
   useEffect(() => {
@@ -35,6 +42,18 @@ function App() {
   const matches = useMemo(() => filterRestaurants(catalogue?.restaurants ?? [], city, query, cuisine), [catalogue, city, query, cuisine])
   const menu = useMemo(() => catalogue?.dishes.filter((d) => d.restaurant_id === selected?.id) ?? [], [catalogue, selected])
 
+  function saveProfile(next: FoodProfile) {
+    try {
+      localStorage.setItem('twiggy-food-profile', JSON.stringify(next))
+      setProfile(next)
+      setCity(next.city)
+      setLimit(9)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   return <>
     <header className="site-header">
       <div className="header-inner">
@@ -44,6 +63,7 @@ function App() {
         </button>
         <nav className="nav" aria-label="Main navigation">
           <button className={page === 'catalogue' ? 'active' : ''} onClick={() => setPage('catalogue')}><Icon name="grid" size={16}/> Catalogue</button>
+          <button className={page === 'profile' ? 'active' : ''} onClick={() => setPage('profile')}><Icon name="user" size={16}/> Profile</button>
           <button className={page === 'log' ? 'active' : ''} onClick={() => setPage('log')}><Icon name="book" size={16}/> Build log</button>
         </nav>
         <label className="city-select">
@@ -95,9 +115,9 @@ function App() {
             </div>}
           {matches.length > limit && <button className="load-more" onClick={() => setLimit((n) => n + 9)}>Show more restaurants <Icon name="arrow" size={16}/></button>}
         </section>
-      </> : <BuildLog/>}
+      </> : page === 'profile' ? <ProfilePage profile={profile} onSave={saveProfile}/> : <BuildLog/>}
     </main>
-    <footer className="site-footer"><span>Twiggy Genie</span><span>Catalogue · Day 01</span></footer>
+    <footer className="site-footer"><span>Twiggy Genie</span><span>Catalogue · Day 02</span></footer>
     {selected && <div className="overlay" onMouseDown={() => setSelected(null)}>
       <section className="menu-panel" role="dialog" aria-modal="true" aria-labelledby="menu-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="panel-top"><span className="eyebrow">RESTAURANT MENU</span>
@@ -117,7 +137,7 @@ function App() {
 function BuildLog() {
   const steps = [
     ['01', 'Setup and catalogue', 'Dataset imported, typed catalogue and restaurant menus available.', true],
-    ['02', 'Profiles', 'Define the profile experience and persistence.', false],
+    ['02', 'Profiles', 'Food preferences and delivery details saved in the browser. Account integration remains pending.', false],
     ['03', 'Commerce', 'Build search, carts and the order lifecycle.', false],
     ['04', 'MCP tools', 'Connect the commerce tools to the MCP interface.', false],
     ['05', 'Genie chat', 'Add streaming conversation, tool activity and a live cart.', false],

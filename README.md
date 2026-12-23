@@ -24,6 +24,7 @@ npm run build
 - City, cuisine and text filters, restaurant menus and a responsive layout.
 - Read-only catalogue endpoints at `/api/restaurants`, `/api/dishes` and `/api/restaurants/:id/menu`. Restaurant search accepts `city`, `cuisine` and `q`.
 - Shared TypeScript types and catalogue tests.
+- A food profile form with city, address, diet, allergens and budget. Preferences are saved in the current browser.
 
 ## Project progress
 
@@ -35,4 +36,4 @@ The original field guide and intents are in [data/README.md](data/README.md) and
 
 ## Status
 
-This is day one. Ordering, profiles, MCP, Genie chat, evaluations and deployment remain on the roadmap. The test-token endpoint is not available yet.
+Day 02 adds browser-local food preferences. Account integration, server-side profiles, ordering, MCP, Genie chat, evaluations and deployment remain on the roadmap. The test-token endpoint is not available yet.
