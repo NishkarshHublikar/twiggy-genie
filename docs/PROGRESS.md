@@ -22,3 +22,12 @@ Day 02 covers accounts and profiles.
 ### Remaining
 
 Account creation, login, server-side profile persistence and the evaluation token endpoint are still pending. Browser preferences are local to the current browser.
+
+### Day 02 extension
+
+- Added commerce search by cuisine, price, rating, vegetarian options and maximum ETA.
+- Calculated ETA from preparation time and distance. Without a delivery coordinate, the estimate uses the restaurant city's approximate centre.
+- Added price, ETA and vegetarian filters to the catalogue UI.
+- Added a timestamp-based order status simulator with tests. Order creation is still pending.
+- Replanned the remaining work through Day 05 in [ROADMAP.md](ROADMAP.md).
+- Verified all 10 tests and the production build.

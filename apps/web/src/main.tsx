@@ -1,10 +1,11 @@
 import { StrictMode, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { filterRestaurants, loadCatalogue } from './catalogue'
+import { loadCatalogue } from './catalogue'
 import { BrandMark, CuisineMark, PlateIllustration } from './Illustrations'
 import { Icon } from './Icons'
 import { ProfilePage } from './ProfilePage'
 import { readSavedProfile } from '../../../packages/shared/src/profile'
+import { searchCommerce } from '../../../packages/shared/src/commerce'
 import type { FoodProfile } from '../../../packages/shared/src/types'
 import type { Catalogue, Restaurant } from './types'
 import './styles.css'
@@ -19,6 +20,9 @@ function App() {
   const [city, setCity] = useState(profile.city)
   const [cuisine, setCuisine] = useState('All cuisines')
   const [query, setQuery] = useState('')
+  const [maxPrice, setMaxPrice] = useState('')
+  const [maxEta, setMaxEta] = useState('')
+  const [vegOnly, setVegOnly] = useState(false)
   const [selected, setSelected] = useState<Restaurant | null>(null)
   const [page, setPage] = useState<'catalogue' | 'profile' | 'log'>('catalogue')
   const [limit, setLimit] = useState(9)
@@ -39,7 +43,10 @@ function App() {
 
   const cities = useMemo(() => [...new Set(catalogue?.restaurants.map((r) => r.city) ?? [])].sort(), [catalogue])
   const cuisines = useMemo(() => [...new Set(catalogue?.restaurants.map((r) => r.cuisine) ?? [])].sort(), [catalogue])
-  const matches = useMemo(() => filterRestaurants(catalogue?.restaurants ?? [], city, query, cuisine), [catalogue, city, query, cuisine])
+  const matches = useMemo(() => catalogue ? searchCommerce(catalogue, {
+    city, query, cuisine, maxPrice: maxPrice ? Number(maxPrice) : undefined,
+    maxEta: maxEta ? Number(maxEta) : undefined, veg: vegOnly,
+  }) : [], [catalogue, city, query, cuisine, maxPrice, maxEta, vegOnly])
   const menu = useMemo(() => catalogue?.dishes.filter((d) => d.restaurant_id === selected?.id) ?? [], [catalogue, selected])
 
   function saveProfile(next: FoodProfile) {
@@ -103,13 +110,26 @@ function App() {
               </select><Icon name="chevron" size={16}/>
             </label>
           </div>
+          <div className="delivery-filters">
+            <label>Max dish price
+              <select value={maxPrice} onChange={(e) => { setMaxPrice(e.target.value); setLimit(9) }}>
+                <option value="">Any price</option><option value="200">₹200</option><option value="300">₹300</option><option value="500">₹500</option>
+              </select>
+            </label>
+            <label>Delivery ETA
+              <select value={maxEta} onChange={(e) => { setMaxEta(e.target.value); setLimit(9) }}>
+                <option value="">Any time</option><option value="30">Up to 30 min</option><option value="45">Up to 45 min</option><option value="60">Up to 60 min</option>
+              </select>
+            </label>
+            <label className="veg-filter"><input type="checkbox" checked={vegOnly} onChange={(e) => { setVegOnly(e.target.checked); setLimit(9) }}/> Veg options</label>
+          </div>
           {error ? <p role="alert" className="empty">{error}</p> : !catalogue ? <p className="empty">Loading catalogue…</p> :
-            matches.length === 0 ? <div className="empty">No restaurants match these filters. <button className="text-button" onClick={() => { setQuery(''); setCuisine('All cuisines'); setCity('All cities') }}>Clear filters</button></div> :
+            matches.length === 0 ? <div className="empty">No restaurants match these filters. <button className="text-button" onClick={() => { setQuery(''); setCuisine('All cuisines'); setCity('All cities'); setMaxPrice(''); setMaxEta(''); setVegOnly(false) }}>Clear filters</button></div> :
             <div className="restaurant-grid">
               {matches.slice(0, limit).map((r) => <button className="restaurant-card" key={r.id} onClick={() => setSelected(r)}>
                 <div className="card-top"><CuisineMark cuisine={r.cuisine}/><span className="rating"><Icon name="star" size={14}/> {r.rating.toFixed(1)}</span></div>
                 <h3>{r.name}</h3><p className="card-sub">{r.cuisine} <span>·</span> {r.city}</p>
-                <div className="card-footer"><span className={r.is_open ? 'open-status' : 'closed-status'}><i/>{r.is_open ? 'Open' : 'Closed'}</span>
+                <div className="card-footer"><span className="open-status"><Icon name="clock" size={14}/> {r.eta_minutes} min</span>
                   <span className="menu-link">View menu <Icon name="arrow" size={15}/></span></div>
               </button>)}
             </div>}
@@ -136,19 +156,18 @@ function App() {
 
 function BuildLog() {
   const steps = [
-    ['01', 'Setup and catalogue', 'Dataset imported, typed catalogue and restaurant menus available.', true],
-    ['02', 'Profiles', 'Food preferences and delivery details saved in the browser. Account integration remains pending.', false],
-    ['03', 'Commerce', 'Build search, carts and the order lifecycle.', false],
-    ['04', 'MCP tools', 'Connect the commerce tools to the MCP interface.', false],
-    ['05', 'Genie chat', 'Add streaming conversation, tool activity and a live cart.', false],
-    ['06', 'Evals and release', 'Run the sample intents, document results and deploy.', false],
+    ['01', 'Setup and catalogue', 'Dataset imported, typed catalogue and restaurant menus available.', 'Complete'],
+    ['02', 'Profiles and commerce foundation', 'Browser preferences, search, ETA and status simulation added. Account integration remains pending.', 'Foundation complete'],
+    ['03', 'Commerce and MCP', 'Complete profiles, carts, orders, ordering rules and the eight MCP tools.', 'Planned'],
+    ['04', 'Genie chat', 'Add streaming conversation, tool activity and a live cart.', 'Planned'],
+    ['05', 'Evals and release', 'Run the sample intents, document results and deploy.', 'Planned'],
   ] as const
   return <section className="log-page">
     <div className="eyebrow section-label">PROJECT JOURNAL</div><h1>Build log</h1>
     <p className="log-intro">Daily milestones for Twiggy Genie.</p>
-    <div className="log-list">{steps.map(([number, title, description, done]) => <article className="log-row" key={number}>
+    <div className="log-list">{steps.map(([number, title, description, status]) => <article className="log-row" key={number}>
       <span className="log-number">{number}</span><div><h2>{title}</h2><p>{description}</p></div>
-      <span className="log-status">{done ? 'Complete' : 'Planned'}</span>
+      <span className="log-status">{status}</span>
     </article>)}</div>
   </section>
 }

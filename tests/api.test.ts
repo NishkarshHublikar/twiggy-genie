@@ -18,6 +18,13 @@ test('catalogue API returns filtered restaurants and menus', async () => {
     assert.ok(menu.every((d: { restaurant_id: string }) => d.restaurant_id === 'R001'))
     assert.equal((await fetch(base + '/api/restaurants/unknown/menu')).status, 404)
     assert.equal((await fetch(base + '/api/health')).status, 200)
+    const search = await fetch(base + '/api/search?city=Pune&veg=true&max_price=300&max_eta=60')
+    assert.equal(search.status, 200)
+    const matches = await search.json()
+    assert.ok(matches.length > 0)
+    assert.ok(matches.every((r: { city: string; eta_minutes: number; starting_price: number }) =>
+      r.city === 'Pune' && r.eta_minutes <= 60 && r.starting_price <= 300))
+    assert.equal((await fetch(base + '/api/search?lat=10')).status, 400)
   } finally {
     server.close()
     await once(server, 'close')

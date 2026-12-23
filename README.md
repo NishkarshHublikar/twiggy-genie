@@ -25,6 +25,7 @@ npm run build
 - Read-only catalogue endpoints at `/api/restaurants`, `/api/dishes` and `/api/restaurants/:id/menu`. Restaurant search accepts `city`, `cuisine` and `q`.
 - Shared TypeScript types and catalogue tests.
 - A food profile form with city, address, diet, allergens and budget. Preferences are saved in the current browser.
+- Commerce search at `/api/search` accepts `city`, `q`, `cuisine`, `max_price`, `min_rating`, `max_eta`, `veg` and optional `lat` and `lng` coordinates. ETA defaults to an approximate city centre.
 
 ## Project progress
 
