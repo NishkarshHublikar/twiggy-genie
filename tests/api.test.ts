@@ -1,0 +1,25 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import type { AddressInfo } from 'node:net'
+import { createCatalogueServer } from '../apps/api/src/app.ts'
+
+test('catalogue API returns filtered restaurants and menus', async () => {
+  const server = createCatalogueServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address() as AddressInfo
+  const base = `http://127.0.0.1:${address.port}`
+  try {
+    const restaurants = await fetch(base + '/api/restaurants?city=Bengaluru&q=chaat%20hub').then((r) => r.json())
+    assert.deepEqual(restaurants.map((r: { id: string }) => r.id), ['R001'])
+    const menu = await fetch(base + '/api/restaurants/R001/menu').then((r) => r.json())
+    assert.equal(menu.length, 25)
+    assert.ok(menu.every((d: { restaurant_id: string }) => d.restaurant_id === 'R001'))
+    assert.equal((await fetch(base + '/api/restaurants/unknown/menu')).status, 404)
+    assert.equal((await fetch(base + '/api/health')).status, 200)
+  } finally {
+    server.close()
+    await once(server, 'close')
+  }
+})
