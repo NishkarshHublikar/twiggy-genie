@@ -26,6 +26,7 @@ npm run build
 - Shared TypeScript types and catalogue tests.
 - A food profile form with city, address, diet, allergens and budget. Preferences are saved in the current browser.
 - Commerce search at `/api/search` accepts `city`, `q`, `cuisine`, `max_price`, `min_rating`, `max_eta`, `veg` and optional `lat` and `lng` coordinates. ETA defaults to an approximate city centre.
+- The catalogue supports a browser-local cart and simulated order history. The review screen calls `POST /api/demo/preview` with a cart and food preferences.
 
 ## Project progress
 
@@ -37,4 +38,4 @@ The original field guide and intents are in [data/README.md](data/README.md) and
 
 ## Status
 
-Day 02 adds browser-local food preferences. Account integration, server-side profiles, ordering, MCP, Genie chat, evaluations and deployment remain on the roadmap. The test-token endpoint is not available yet.
+Day 03 adds cart previews and browser-local demo orders. Account integration, server-side profiles and orders, MCP, Genie chat, evaluations and deployment remain on the roadmap. The test-token endpoint is not available yet.

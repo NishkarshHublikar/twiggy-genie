@@ -4,11 +4,33 @@ import { loadCatalogue } from './catalogue'
 import { BrandMark, CuisineMark, PlateIllustration } from './Illustrations'
 import { Icon } from './Icons'
 import { ProfilePage } from './ProfilePage'
+import { CartPage } from './CartPage'
 import { readSavedProfile } from '../../../packages/shared/src/profile'
 import { searchCommerce } from '../../../packages/shared/src/commerce'
+import { cancelDemoOrder, dishRestriction, emptyCart, previewCart, setCartQuantity, type Cart, type DemoOrder } from '../../../packages/shared/src/cart'
 import type { FoodProfile } from '../../../packages/shared/src/types'
 import type { Catalogue, Restaurant } from './types'
 import './styles.css'
+
+function readLocalCart(): Cart {
+  try {
+    const value = JSON.parse(localStorage.getItem('twiggy-demo-cart') ?? 'null')
+    if (value && typeof value.restaurantId === 'string' && Array.isArray(value.items) &&
+      value.items.every((i: { dishId?: unknown; quantity?: unknown }) => typeof i?.dishId === 'string' && Number.isSafeInteger(i.quantity) && Number(i.quantity) > 0)) return value
+  } catch { /* Use an empty cart when browser storage is unavailable. */ }
+  return emptyCart()
+}
+
+function readLocalOrders(): DemoOrder[] {
+  try {
+    const value = JSON.parse(localStorage.getItem('twiggy-demo-orders') ?? '[]')
+    if (Array.isArray(value)) return value.filter((o) => o && typeof o.id === 'string' &&
+      typeof o.restaurantName === 'string' && Number.isFinite(o.placedAt) && Number.isFinite(o.etaMinutes) &&
+      Number.isFinite(o.total) && Array.isArray(o.items) &&
+      o.items.every((i: { name?: unknown; quantity?: unknown }) => typeof i?.name === 'string' && Number.isSafeInteger(i.quantity)))
+  } catch { /* Use an empty history when browser storage is unavailable. */ }
+  return []
+}
 
 function App() {
   const [profile, setProfile] = useState(() => {
@@ -16,6 +38,9 @@ function App() {
     catch { return readSavedProfile(null) }
   })
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
+  const [cart, setCart] = useState<Cart>(readLocalCart)
+  const [orders, setOrders] = useState<DemoOrder[]>(readLocalOrders)
+  const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [city, setCity] = useState(profile.city)
   const [cuisine, setCuisine] = useState('All cuisines')
@@ -24,7 +49,7 @@ function App() {
   const [maxEta, setMaxEta] = useState('')
   const [vegOnly, setVegOnly] = useState(false)
   const [selected, setSelected] = useState<Restaurant | null>(null)
-  const [page, setPage] = useState<'catalogue' | 'profile' | 'log'>('catalogue')
+  const [page, setPage] = useState<'catalogue' | 'profile' | 'cart' | 'log'>('catalogue')
   const [limit, setLimit] = useState(9)
 
   useEffect(() => {
@@ -33,6 +58,13 @@ function App() {
       .catch(() => { if (active) setError('The catalogue could not be loaded. Please refresh to try again.') })
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('twiggy-demo-cart', JSON.stringify(cart))
+      localStorage.setItem('twiggy-demo-orders', JSON.stringify(orders))
+    } catch { setNotice('Browser storage is unavailable. Changes will last for this session.') }
+  }, [cart, orders])
 
   useEffect(() => {
     if (!selected) return
@@ -61,6 +93,41 @@ function App() {
     }
   }
 
+  function changeQuantity(dishId: string, quantity: number) {
+    if (!catalogue) return false
+    try {
+      setCart(setCartQuantity(cart, dishId, quantity, catalogue, profile))
+      setNotice('')
+      return true
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Unable to update cart.')
+      return false
+    }
+  }
+
+  function addDish(dishId: string) {
+    const quantity = cart.items.find((item) => item.dishId === dishId)?.quantity ?? 0
+    if (changeQuantity(dishId, quantity + 1)) setNotice('Added to your cart.')
+  }
+
+  function placeDemoOrder() {
+    if (!catalogue) return
+    try {
+      const preview = previewCart(cart, catalogue, profile)
+      const placedAt = Date.now()
+      setOrders((current) => [{ ...preview, id: `DEMO-${placedAt}`, placedAt }, ...current])
+      setCart(emptyCart())
+      setNotice('Demo order placed. See order history for its status.')
+    } catch (e) { setNotice(e instanceof Error ? e.message : 'Unable to place demo order.') }
+  }
+
+  function cancelOrder(id: string) {
+    try {
+      setOrders(orders.map((order) => order.id === id ? cancelDemoOrder(order, Date.now()) : order))
+      setNotice('Demo order cancelled.')
+    } catch (e) { setNotice(e instanceof Error ? e.message : 'Unable to cancel order.') }
+  }
+
   return <>
     <header className="site-header">
       <div className="header-inner">
@@ -71,6 +138,7 @@ function App() {
         <nav className="nav" aria-label="Main navigation">
           <button className={page === 'catalogue' ? 'active' : ''} onClick={() => setPage('catalogue')}><Icon name="grid" size={16}/> Catalogue</button>
           <button className={page === 'profile' ? 'active' : ''} onClick={() => setPage('profile')}><Icon name="user" size={16}/> Profile</button>
+          <button className={page === 'cart' ? 'active' : ''} onClick={() => setPage('cart')}><Icon name="bag" size={16}/> Cart ({cart.items.reduce((n, i) => n + i.quantity, 0)})</button>
           <button className={page === 'log' ? 'active' : ''} onClick={() => setPage('log')}><Icon name="book" size={16}/> Build log</button>
         </nav>
         <label className="city-select">
@@ -85,6 +153,7 @@ function App() {
       </div>
     </header>
     <main className="shell">
+      {notice && <div className="notice" role="status">{notice}<button className="text-button" onClick={() => setNotice('')}>Dismiss</button></div>}
       {page === 'catalogue' ? <>
         <section className="hero">
           <div className="hero-copy">
@@ -135,9 +204,12 @@ function App() {
             </div>}
           {matches.length > limit && <button className="load-more" onClick={() => setLimit((n) => n + 9)}>Show more restaurants <Icon name="arrow" size={16}/></button>}
         </section>
-      </> : page === 'profile' ? <ProfilePage profile={profile} onSave={saveProfile}/> : <BuildLog/>}
+      </> : page === 'profile' ? <ProfilePage profile={profile} onSave={saveProfile}/> :
+        page === 'cart' ? catalogue ? <CartPage cart={cart} catalogue={catalogue} profile={profile} orders={orders}
+          onQuantity={changeQuantity} onClear={() => setCart(emptyCart())} onPlace={placeDemoOrder} onCancel={cancelOrder}/> :
+          <p className="empty">{error || 'Loading catalogue…'}</p> : <BuildLog/>}
     </main>
-    <footer className="site-footer"><span>Twiggy Genie</span><span>Catalogue · Day 02</span></footer>
+    <footer className="site-footer"><span>Twiggy Genie</span><span>Commerce · Day 03</span></footer>
     {selected && <div className="overlay" onMouseDown={() => setSelected(null)}>
       <section className="menu-panel" role="dialog" aria-modal="true" aria-labelledby="menu-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="panel-top"><span className="eyebrow">RESTAURANT MENU</span>
@@ -145,9 +217,14 @@ function App() {
         <CuisineMark cuisine={selected.cuisine}/>
         <h2 id="menu-title">{selected.name}</h2>
         <p className="panel-sub">{selected.cuisine} · {selected.city} · {selected.open_hours}</p>
+        {notice && <div className="notice" role="status">{notice}</div>}
+        <button className="text-button" onClick={() => { setSelected(null); setPage('cart'); setNotice('') }}>View cart ({cart.items.reduce((n, i) => n + i.quantity, 0)})</button>
         <div className="menu-list">{menu.map((d) => <article className="dish" key={d.id}>
-          <div><h3>{d.name}</h3><p>{d.veg_type === 'nonveg' ? 'Non-veg' : d.veg_type === 'egg' ? 'Egg' : 'Veg'} · {d.prep_minutes} min prep · Spice {d.spice_level}/5</p></div>
-          <strong>₹{d.price}</strong>
+          <div><h3>{d.name}</h3><p>{d.veg_type === 'nonveg' ? 'Non-veg' : d.veg_type === 'egg' ? 'Egg' : 'Veg'} · {d.prep_minutes} min prep · Spice {d.spice_level}/5</p>
+            {dishRestriction(d, profile) && <p>{dishRestriction(d, profile)}</p>}</div>
+          <div className="dish-actions"><strong>₹{d.price}</strong>
+            <button className="add-button" disabled={!!dishRestriction(d, profile) || !selected.is_open} onClick={() => addDish(d.id)}>Add</button>
+          </div>
         </article>)}</div>
       </section>
     </div>}
@@ -158,8 +235,8 @@ function BuildLog() {
   const steps = [
     ['01', 'Setup and catalogue', 'Dataset imported, typed catalogue and restaurant menus available.', 'Complete'],
     ['02', 'Profiles and commerce foundation', 'Browser preferences, search, ETA and status simulation added. Account integration remains pending.', 'Foundation complete'],
-    ['03', 'Commerce and MCP', 'Complete profiles, carts, orders, ordering rules and the eight MCP tools.', 'Planned'],
-    ['04', 'Genie chat', 'Add streaming conversation, tool activity and a live cart.', 'Planned'],
+    ['03', 'Commerce foundation', 'Cart review, dietary checks and local demo order tracking are available. Server orders and MCP remain pending.', 'Foundation complete'],
+    ['04', 'MCP and Genie chat', 'Complete integration and add streaming conversation, tool activity and a live cart.', 'Planned'],
     ['05', 'Evals and release', 'Run the sample intents, document results and deploy.', 'Planned'],
   ] as const
   return <section className="log-page">

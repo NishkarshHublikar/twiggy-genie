@@ -8,7 +8,7 @@
     "dev:api": "node --watch apps/api/src/server.ts",
     "dev:web": "vite --config apps/web/vite.config.ts",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts",
-    "test": "node --test tests/catalogue.test.ts tests/api.test.ts tests/profile.test.ts tests/commerce.test.ts",
+    "test": "node --test tests/catalogue.test.ts tests/api.test.ts tests/profile.test.ts tests/commerce.test.ts tests/cart.test.ts",
     "preview": "vite preview --config apps/web/vite.config.ts"
   },
   "dependencies": {

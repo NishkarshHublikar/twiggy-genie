@@ -25,6 +25,18 @@ test('catalogue API returns filtered restaurants and menus', async () => {
     assert.ok(matches.every((r: { city: string; eta_minutes: number; starting_price: number }) =>
       r.city === 'Pune' && r.eta_minutes <= 60 && r.starting_price <= 300))
     assert.equal((await fetch(base + '/api/search?lat=10')).status, 400)
+    const preview = await fetch(base + '/api/demo/preview', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cart: { restaurantId: 'R001', items: [{ dishId: 'D0001', quantity: 2 }] },
+        profile: { city: 'Bengaluru', diet: 'veg', allergens: [], budget: 500 },
+      }),
+    })
+    assert.equal(preview.status, 200)
+    const summary = await preview.json()
+    assert.equal(summary.subtotal, 686)
+    assert.equal(summary.total, 720)
+    assert.equal(summary.exceedsBudget, true)
   } finally {
     server.close()
     await once(server, 'close')

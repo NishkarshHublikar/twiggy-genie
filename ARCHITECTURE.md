@@ -12,6 +12,8 @@ The food profile form currently saves preferences in the browser and restores th
 
 Commerce search and ETA calculation are shared between the API and catalogue UI. The ETA uses preparation time, distance at an assumed 18 km/h and a three-minute buffer. When no destination is supplied, search uses an approximate city centre. A timestamp-based status function is available for the future order lifecycle.
 
+Cart calculations and dietary checks live in `packages/shared/src/cart.ts`. The demo preview endpoint calculates totals using catalogue prices. Delivery and platform fees are fixed at ₹29 and ₹5 for this demo. The browser stores demo carts and orders locally. Server-side order persistence remains pending.
+
 ## Planned components
 
 - Persistent profiles, carts and orders.

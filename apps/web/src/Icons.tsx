@@ -1,4 +1,4 @@
-type IconName = 'pin' | 'search' | 'chevron' | 'arrow' | 'star' | 'clock' | 'close' | 'book' | 'grid' | 'user'
+type IconName = 'pin' | 'search' | 'chevron' | 'arrow' | 'star' | 'clock' | 'close' | 'book' | 'grid' | 'user' | 'bag'
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, React.ReactNode> = {
@@ -12,6 +12,7 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     book: <><path d="M12 6q-5-3-9-1v13q5-2 9 1 4-3 9-1V5q-4-2-9 1Zm0 0v13"/></>,
     grid: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
     user: <><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></>,
+    bag: <><path d="M4 8h16l-1 13H5L4 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></>,
   }
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
 }

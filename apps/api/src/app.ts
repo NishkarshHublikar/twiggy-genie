@@ -1,15 +1,37 @@
 import { createServer } from 'node:http'
 import { filterRestaurants } from '../../../packages/shared/src/catalogue.ts'
 import { searchCommerce } from '../../../packages/shared/src/commerce.ts'
+import { previewCart, type Cart } from '../../../packages/shared/src/cart.ts'
+import { profileErrors } from '../../../packages/shared/src/profile.ts'
+import type { FoodProfile } from '../../../packages/shared/src/types.ts'
 import { readCatalogue } from './data.ts'
 
 export function createCatalogueServer() {
   const catalogue = readCatalogue()
-  return createServer((request, response) => {
+  return createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
     const send = (status: number, body: unknown) => {
       response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
       response.end(JSON.stringify(body))
+    }
+    if (url.pathname === '/api/demo/preview' && request.method === 'POST') {
+      try {
+        let body = ''
+        for await (const chunk of request) {
+          body += chunk.toString()
+          if (body.length > 32_000) return send(413, { error: 'Request is too large.' })
+        }
+        const input = JSON.parse(body) as { cart: Cart; profile: FoodProfile }
+        if (!input?.cart || !Array.isArray(input.cart.items) || !input.profile ||
+          typeof input.profile.city !== 'string' || typeof input.profile.diet !== 'string' ||
+          !Array.isArray(input.profile.allergens) || profileErrors({ ...input.profile, address: 'Demo' }).length ||
+          input.cart.items.some((item) => !item || typeof item.dishId !== 'string' || !Number.isSafeInteger(item.quantity))) {
+          return send(400, { error: 'Invalid cart or profile.' })
+        }
+        return send(200, previewCart(input.cart, catalogue, input.profile))
+      } catch (error) {
+        return send(400, { error: error instanceof Error ? error.message : 'Unable to preview cart.' })
+      }
     }
     if (request.method !== 'GET') return send(405, { error: 'Method not allowed' })
     if (url.pathname === '/api/health') return send(200, { status: 'ok' })
