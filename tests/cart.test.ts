@@ -46,3 +46,14 @@ test('large totals are flagged for extra confirmation', () => {
   const cart = setCartQuantity(emptyCart(), dish.id, 20, catalogue, profile)
   assert.equal(previewCart(cart, catalogue, profile).needsExtraConfirmation, true)
 })
+
+test('Mumbai cart estimates do not use a distant delivery city', () => {
+  const cart = setCartQuantity(emptyCart(), 'D1078', 2, catalogue, profile)
+  const mismatch = previewCart(cart, catalogue, { ...profile, city: 'Bengaluru' })
+  const local = previewCart(cart, catalogue, { ...profile, city: 'Mumbai' })
+  assert.equal(mismatch.total, 720)
+  assert.equal(mismatch.deliveryCityMismatch, true)
+  assert.equal(local.deliveryCityMismatch, false)
+  assert.equal(mismatch.etaMinutes, 40)
+  assert.equal(mismatch.etaMinutes, local.etaMinutes)
+})

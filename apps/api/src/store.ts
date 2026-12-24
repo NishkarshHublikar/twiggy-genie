@@ -62,6 +62,7 @@ export class DemoStore {
   preview(now = Date.now()) {
     const state = this.state()
     const preview = previewCart(state.cart, this.catalogue, state.profile)
+    if (preview.deliveryCityMismatch) throw new Error('Update your delivery city to match the restaurant before reviewing this order.')
     const confirmationId = randomUUID()
     const expiresAt = now + 5 * 60_000
     this.db.prepare('INSERT INTO confirmations VALUES (?, ?, ?, NULL)').run(confirmationId, state.version, expiresAt)
@@ -76,6 +77,7 @@ export class DemoStore {
       if (!confirmation || confirmation.used_at !== null || Number(confirmation.expires_at) <= now ||
         Number(confirmation.cart_version) !== state.version) throw new Error('Review the current cart again before placing the order.')
       const preview = previewCart(state.cart, this.catalogue, state.profile)
+      if (preview.deliveryCityMismatch) throw new Error('Update your delivery city to match the restaurant before placing this order.')
       if (preview.needsExtraConfirmation && !extraConfirmed) throw new Error('Confirm the total above ₹2,000 first.')
       const order = { ...preview, id: randomUUID(), placedAt: now }
       this.db.prepare('INSERT INTO orders VALUES (?, ?)').run(order.id, JSON.stringify(order))

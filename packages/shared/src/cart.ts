@@ -13,6 +13,7 @@ export interface CartPreview {
   platformFee: number
   total: number
   etaMinutes: number
+  deliveryCityMismatch: boolean
   needsExtraConfirmation: boolean
   exceedsBudget: boolean
 }
@@ -63,10 +64,11 @@ export function previewCart(cart: Cart, catalogue: Catalogue, profile: FoodProfi
   const deliveryFee = 29, platformFee = 5
   const total = subtotal + deliveryFee + platformFee
   const prep = Math.max(...items.map((item) => catalogue.dishes.find((d) => d.id === item.dishId)!.prep_minutes))
-  const destination = cityCentres[profile.city] ?? cityCentres[restaurant.city]
+  const deliveryCityMismatch = profile.city !== restaurant.city
+  const destination = cityCentres[deliveryCityMismatch ? restaurant.city : profile.city] ?? cityCentres[restaurant.city]
   return {
     restaurantId: restaurant.id, restaurantName: restaurant.name, items, subtotal, deliveryFee, platformFee,
-    total, etaMinutes: deliveryEta(prep, restaurant, destination), needsExtraConfirmation: total > 2000,
+    total, etaMinutes: deliveryEta(prep, restaurant, destination), deliveryCityMismatch, needsExtraConfirmation: total > 2000,
     exceedsBudget: total > profile.budget,
   }
 }

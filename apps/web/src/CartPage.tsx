@@ -4,12 +4,13 @@ import type { Catalogue, FoodProfile } from '../../../packages/shared/src/types'
 import { Icon } from './Icons'
 import { demoTool } from './demo'
 
-export function CartPage({ cart, catalogue, profile, orders, onQuantity, onClear, onPlace, onCancel }: {
+export function CartPage({ cart, catalogue, profile, orders, onQuantity, onClear, onPlace, onCancel, onProfile }: {
   cart: Cart; catalogue: Catalogue; profile: FoodProfile; orders: DemoOrder[]
   onQuantity: (dishId: string, quantity: number) => void
   onClear: () => void
   onPlace: (confirmationId: string, extra: boolean) => Promise<boolean>
   onCancel: (id: string) => void
+  onProfile: () => void
 }) {
   const [tab, setTab] = useState<'cart' | 'orders'>('cart')
   const [reviewing, setReviewing] = useState(false)
@@ -74,10 +75,14 @@ export function CartPage({ cart, catalogue, profile, orders, onQuantity, onClear
           <div className="summary-row"><span>Delivery fee</span><span>₹{preview.deliveryFee}</span></div>
           <div className="summary-row"><span>Platform fee</span><span>₹{preview.platformFee}</span></div>
           <div className="summary-row summary-total"><strong>Total</strong><strong>₹{preview.total}</strong></div>
-          <p className="panel-sub">Estimated delivery · {preview.etaMinutes} min</p>
+          <p className="panel-sub">{preview.deliveryCityMismatch ? 'Restaurant city estimate' : 'Estimated delivery'} · {preview.etaMinutes} min</p>
+          {preview.deliveryCityMismatch && <div className="budget-warning" role="alert">
+            Your delivery city is {profile.city}, but this restaurant is in {catalogue.restaurants.find((r) => r.id === preview.restaurantId)?.city}.
+            {' '}<button className="text-button" onClick={onProfile}>Update delivery profile</button>
+          </div>}
           {preview.exceedsBudget && <p className="budget-warning">This total exceeds your default budget of ₹{profile.budget}.</p>}
           {reviewError && <p className="form-errors" role="alert">{reviewError}</p>}
-          {!reviewing ? <button className="primary-button" disabled={reviewLoading} onClick={review}>{reviewLoading ? 'Reviewing…' : 'Review order'} <Icon name="arrow" size={16}/></button> :
+          {!reviewing ? <button className="primary-button" disabled={reviewLoading || preview.deliveryCityMismatch} onClick={review}>{reviewLoading ? 'Reviewing…' : 'Review order'} <Icon name="arrow" size={16}/></button> :
             <div className="review-area">
               <p>Confirm this simulated order for ₹{preview.total}.</p>
               {preview.needsExtraConfirmation && <label><input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)}/> I confirm the total is above ₹2,000.</label>}

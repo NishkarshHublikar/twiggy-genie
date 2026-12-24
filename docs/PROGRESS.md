@@ -38,6 +38,7 @@ Account creation, login, server-side profile persistence and the evaluation toke
 - Connected cart review and order placement to shared commerce operations.
 - Added expiring, cart-versioned order previews and high-value confirmation in the demo.
 - Verified persistence across database reopen and order status simulation.
+- Corrected cart ETA when the browsing city differs from the delivery profile. The cart now requests a matching delivery city before review.
 
 ## Day 03 · Local MCP, Genie and evaluations
 

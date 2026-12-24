@@ -13,6 +13,8 @@ The demo database stores food preferences, the cart, confirmation records, order
 
 Delivery estimates use preparation time, distance at an assumed 18 km/h and a three-minute buffer. Search defaults to an approximate city centre. Demo delivery and platform fees are ₹29 and ₹5.
 
+When a cart’s restaurant and delivery profile are in different cities, the cart displays a restaurant-city estimate and requires a matching delivery city before order review.
+
 The local MCP server registers eight typed tools using the MCP TypeScript SDK. Genie calls the same commerce operations through a rule-based conversation engine. The API streams replies and tool activity as server-sent events.
 
 ## Remaining components

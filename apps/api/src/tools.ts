@@ -30,7 +30,7 @@ const cartSchema = z.object({ restaurantId: z.string().nullable(), items: z.arra
 const previewSchema = z.object({ restaurantId: z.string(), restaurantName: z.string(),
   items: z.array(z.object({ dishId: z.string(), quantity: z.number(), name: z.string(), unitPrice: z.number() })),
   subtotal: z.number(), deliveryFee: z.number(), platformFee: z.number(), total: z.number(), etaMinutes: z.number(),
-  needsExtraConfirmation: z.boolean(), exceedsBudget: z.boolean() })
+  needsExtraConfirmation: z.boolean(), exceedsBudget: z.boolean(), deliveryCityMismatch: z.boolean() })
 const orderSchema = previewSchema.extend({ id: z.string(), placedAt: z.number(), cancelledAt: z.number().optional() })
 export const toolOutputs = {
   search_restaurants: z.object({ restaurants: z.array(restaurantSchema) }),

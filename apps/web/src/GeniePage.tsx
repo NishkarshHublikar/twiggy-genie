@@ -96,7 +96,8 @@ export function GeniePage({ conversation, cart, catalogue, profile, onRefresh, o
         {preview ? <>
           {preview.items.map((item) => <div className="summary-row" key={item.dishId}><span>{item.quantity} × {item.name}</span><span>₹{item.unitPrice * item.quantity}</span></div>)}
           <div className="summary-row summary-total"><strong>Total</strong><strong>₹{preview.total}</strong></div>
-          <p className="panel-sub">ETA · {preview.etaMinutes} min</p>
+          <p className="panel-sub">{preview.deliveryCityMismatch ? 'Restaurant city estimate' : 'ETA'} · {preview.etaMinutes} min</p>
+          {preview.deliveryCityMismatch && <p className="budget-warning">Update your delivery city before ordering.</p>}
         </> : <p className="panel-sub">{cart.items.length ? 'Review your cart to resolve its current preferences.' : 'No items yet.'}</p>}
         <button className="text-button" onClick={onCart}>Open cart <Icon name="arrow" size={15}/></button>
       </aside>

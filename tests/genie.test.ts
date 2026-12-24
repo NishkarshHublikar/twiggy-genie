@@ -5,6 +5,7 @@ import { DemoStore } from '../apps/api/src/store.ts'
 import { CommerceTools } from '../apps/api/src/tools.ts'
 import { runGenie } from '../apps/api/src/genie.ts'
 import type { Catalogue } from '../packages/shared/src/types.ts'
+import { defaultProfile } from '../packages/shared/src/profile.ts'
 
 function fixture() {
   const original = readCatalogue()
@@ -61,5 +62,16 @@ test('high-value orders require a second yes', () => {
     assert.equal(store.orders().length, 0)
     assert.match(say('yes').text, /placed/)
     assert.equal(store.orders().length, 1)
+  } finally { store.close() }
+})
+
+test('orders require a matching delivery city', () => {
+  const catalogue = readCatalogue()
+  const store = new DemoStore(catalogue, ':memory:')
+  try {
+    store.setQuantity('D1078', 2)
+    assert.throws(() => store.preview(), /delivery city/)
+    store.updateProfile({ ...defaultProfile(), city: 'Mumbai' })
+    assert.equal(store.preview().preview.etaMinutes, 40)
   } finally { store.close() }
 })

@@ -152,7 +152,7 @@ function App() {
         </nav>
         <label className="city-select">
           <Icon name="pin" size={17}/>
-          <span className="sr-only">Choose city</span>
+          <span className="sr-only">Browse city</span>
           <select value={city} onChange={(e) => { setCity(e.target.value); setLimit(9); setPage('catalogue') }}>
             <option>All cities</option>
             {(cities.length ? cities : ['Bengaluru']).map((c) => <option key={c}>{c}</option>)}
@@ -215,7 +215,8 @@ function App() {
         </section>
       </> : page === 'profile' ? <ProfilePage profile={profile} onSave={saveProfile}/> :
         page === 'cart' ? catalogue ? <CartPage cart={cart} catalogue={catalogue} profile={profile} orders={orders}
-          onQuantity={changeQuantity} onClear={clearCart} onPlace={placeDemoOrder} onCancel={cancelOrder}/> :
+          onQuantity={changeQuantity} onClear={clearCart} onPlace={placeDemoOrder} onCancel={cancelOrder}
+          onProfile={() => setPage('profile')}/> :
           <p className="empty">{error || 'Loading catalogue…'}</p> :
         page === 'genie' ? <GeniePage conversation={conversation} cart={cart} catalogue={catalogue} profile={profile}
           onRefresh={refreshDemo} onCart={() => setPage('cart')}/> : <BuildLog/>}
