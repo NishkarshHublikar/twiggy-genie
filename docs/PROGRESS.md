@@ -32,6 +32,25 @@ Account creation, login, server-side profile persistence and the evaluation toke
 - Replanned the remaining work through Day 05 in [ROADMAP.md](ROADMAP.md).
 - Verified all 10 tests and the production build.
 
+## Day 03 · Commerce continuation
+
+- Added SQLite persistence for the shared demo cart, preferences, order snapshots and conversation.
+- Connected cart review and order placement to shared commerce operations.
+- Added expiring, cart-versioned order previews and high-value confirmation in the demo.
+- Verified persistence across database reopen and order status simulation.
+
+## Day 04 · Local MCP, Genie and evaluations
+
+- Added eight typed MCP tools through a local stdio server and tested it with the SDK client.
+- Added streaming rule-based Genie chat, tool traces, cart edits and a live cart panel.
+- Added a reproducible local intent runner. See [eval-results.json](eval-results.json) for individual outcomes and measured latency.
+- The latest run passed 34 of 40 intent checks with zero observed cart constraint violations. The runner uses the local engine directly and excludes infrastructure costs. Model cost is zero.
+- All 19 automated tests and the production build passed.
+
+### Remaining for release
+
+The demo uses one shared workspace. Accounts, per-user persistence, the test-token endpoint, remote Streamable HTTP MCP, a model-backed agent and deployment remain pending. Six local intent checks did not pass, including one unsupported check. Day 05 verification must account for these gaps.
+
 ## Day 03 · Cart and order demo
 
 - Added single-restaurant cart quantities, catalogue-priced totals and delivery estimates.

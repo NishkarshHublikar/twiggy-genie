@@ -5,7 +5,7 @@ import { Icon } from './Icons'
 
 export function ProfilePage({ profile, onSave }: {
   profile: FoodProfile
-  onSave: (profile: FoodProfile) => boolean
+  onSave: (profile: FoodProfile) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState<FoodProfile>({ ...profile, allergens: [...profile.allergens] })
   const [errors, setErrors] = useState<string[]>([])
@@ -23,13 +23,13 @@ export function ProfilePage({ profile, onSave }: {
       : [...draft.allergens, allergen] })
   }
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const normalized = { ...draft, address: draft.address.trim() }
     const issues = profileErrors(normalized)
     setErrors(issues)
     if (issues.length) return
-    if (!onSave(normalized)) {
+    if (!await onSave(normalized)) {
       setErrors(['Your browser could not save these preferences. Please try again.'])
       return
     }
@@ -40,7 +40,7 @@ export function ProfilePage({ profile, onSave }: {
   return <section className="profile-page">
     <div className="eyebrow section-label">YOUR SETTINGS</div>
     <h1>Food profile</h1>
-    <p className="profile-intro">Set your delivery details and food preferences for this browser.</p>
+    <p className="profile-intro">Food preferences are shared in the local demo. Your address stays in this browser.</p>
     <form className="profile-form" onSubmit={submit} noValidate>
       <fieldset className="profile-section">
         <legend><span className="profile-step">01</span> Delivery details</legend>
@@ -78,7 +78,7 @@ export function ProfilePage({ profile, onSave }: {
       {errors.length > 0 && <div className="form-errors" role="alert">{errors.map((error) => <p key={error}>{error}</p>)}</div>}
       <div className="profile-actions">
         <button className="primary-button" type="submit">Save profile <Icon name="arrow" size={16}/></button>
-        {saved && <span role="status" className="save-status">Profile saved on this browser.</span>}
+        {saved && <span role="status" className="save-status">Profile saved.</span>}
       </div>
     </form>
   </section>

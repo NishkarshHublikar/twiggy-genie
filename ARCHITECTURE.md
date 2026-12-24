@@ -2,24 +2,23 @@
 
 ## Current implementation
 
-The React and TypeScript web app calls a Node.js catalogue API. The API reads the supplied JSON at startup. Shared types and filtering live in `packages/shared`.
-
 ```
-React catalogue → /api catalogue routes → dataset
+React catalogue, cart and Genie → API → shared commerce tools → SQLite demo store
+Local MCP stdio client → same commerce tools → SQLite demo store
 ```
 
-The food profile form currently saves preferences in the browser and restores them on return. Server-side profiles remain planned.
+The Node API reads the supplied catalogue JSON at startup. Shared types, filtering, cart calculations and dietary checks live in `packages/shared`.
 
-Commerce search and ETA calculation are shared between the API and catalogue UI. The ETA uses preparation time, distance at an assumed 18 km/h and a three-minute buffer. When no destination is supplied, search uses an approximate city centre. A timestamp-based status function is available for the future order lifecycle.
+The demo database stores food preferences, the cart, confirmation records, order snapshots and conversation. It currently represents one shared workspace. The delivery address stays in browser storage.
 
-Cart calculations and dietary checks live in `packages/shared/src/cart.ts`. The demo preview endpoint calculates totals using catalogue prices. Delivery and platform fees are fixed at ₹29 and ₹5 for this demo. The browser stores demo carts and orders locally. Server-side order persistence remains pending.
+Delivery estimates use preparation time, distance at an assumed 18 km/h and a three-minute buffer. Search defaults to an approximate city centre. Demo delivery and platform fees are ₹29 and ₹5.
 
-## Planned components
+The local MCP server registers eight typed tools using the MCP TypeScript SDK. Genie calls the same commerce operations through a rule-based conversation engine. The API streams replies and tool activity as server-sent events.
 
-- Persistent profiles, carts and orders.
-- Commerce operations for search, menus and order status.
-- An MCP interface for external assistants.
-- Genie chat using the same commerce operations, with a visible tool trace and cart.
-- An evaluation runner using the supplied intents.
+## Remaining components
 
-The [roadmap](docs/ROADMAP.md) tracks the implementation sequence. Update this document as components land.
+- Accounts and per-user persistence.
+- The evaluation token endpoint and remote Streamable HTTP MCP.
+- Model-backed conversation, deployment and external end-to-end verification.
+
+See the [roadmap](docs/ROADMAP.md) for the release plan.

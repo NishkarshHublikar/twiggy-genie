@@ -1,24 +1,24 @@
 # Daily roadmap
 
-The original guide estimates roughly seven working days. This plan compresses the remaining work into Day 05. The schedule is ambitious and depends on completing the core flows early enough to test them.
+The target is five working days. Day 05 is reserved primarily for verification and release, with remaining mandatory integration tracked explicitly.
 
-| Day | Milestone | Completion check |
+| Day | Milestone | Status |
 | --- | --- | --- |
-| 01 | Setup and catalogue | Dataset queryable, catalogue browser and tests working. Complete |
-| 02 | Profiles and commerce foundation | Browser profile, search filters, distance-based ETA and status simulation. Complete for this scope. Account integration remains pending |
-| 03 | Commerce foundation and MCP | Cart calculations, preview API, local demo orders and tracking complete. Account integration, persistent orders and MCP remain pending |
-| 04 | MCP and Genie web agent | Complete remaining integration and the MCP interface. Add streaming chat, visible tool activity, live cart, multi-turn edits, clarification and explicit order confirmation |
-| 05 | Evals and release | Run at least 25 intents end to end, report required metrics, finish documentation and verify the deployed app and MCP client |
+| 01 | Setup and catalogue | Complete |
+| 02 | Profile form, search, ETA and status simulation | Complete for the demo |
+| 03 | Cart, preview, orders and tracking | Persistent shared demo complete |
+| 04 | Local MCP, Genie chat and evaluation runner | Local integration complete |
+| 05 | Verification and release | Recheck evals, deployment and remaining mandatory integration |
 
 ## Brief coverage
 
-| Requirement | Target |
+| Requirement | Current state |
 | --- | --- |
-| M1 Accounts and profiles | Browser profile complete, account integration pending |
-| M2 Commerce API and lifecycle | Search and simulation on Day 02, cart and preview demo on Day 03. Server-side orders pending |
-| M3 MCP tools and test-token contract | Pending, target Day 04 |
-| M4 Genie conversation | Day 04 |
-| M5 Ordering constraints | Day 03, verified through Day 05 |
-| M6 Evaluation metrics and results | Day 05, prepare cases alongside Day 04 |
+| M1 Accounts and profiles | Shared demo preferences persisted; accounts and per-user profiles pending |
+| M2 Commerce API and lifecycle | Shared demo persistence and lifecycle available |
+| M3 MCP tools and test-token contract | Local stdio tools tested; remote HTTP and test tokens pending |
+| M4 Genie conversation | Rule-based multi-turn chat and streaming available; model-backed agent pending |
+| M5 Ordering constraints | Diet, listed allergens, budget and confirmation covered in demo. Full brief verification pending |
+| M6 Evaluation metrics and results | 40 local intents run on Day 04; rerun during release verification |
 
-Streaming tool activity is part of Day 04. Preference memory, live tracking and bonus features follow the core work if time permits. Deployment and a working external MCP client are release checks.
+Day 05 can stay mostly verification only if the remaining mandatory integration is completed beforehand. The current local build does not satisfy the full remote, per-user contract. Bonus features can wait.

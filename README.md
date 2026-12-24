@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-Food discovery and ordering for Twiggy, built in daily milestones. The current milestone provides a typed catalogue API and a responsive restaurant browser.
+Food discovery and ordering for Twiggy. The current build includes a catalogue, persistent local demo commerce, local MCP tools and Genie chat.
 
 ## Run locally
 
@@ -11,31 +11,43 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. The catalogue API runs on port 3001. To run checks and build the web app, use
+Open the URL printed by Vite. The API runs on port 3001. Run checks with
 
 ```sh
 npm test
 npm run build
+npm run eval
 ```
 
-## What works today
+## Features
 
-- 120 restaurants and 3,000 dishes from the supplied dataset across six cities.
-- City, cuisine and text filters, restaurant menus and a responsive layout.
-- Read-only catalogue endpoints at `/api/restaurants`, `/api/dishes` and `/api/restaurants/:id/menu`. Restaurant search accepts `city`, `cuisine` and `q`.
-- Shared TypeScript types and catalogue tests.
-- A food profile form with city, address, diet, allergens and budget. Preferences are saved in the current browser.
-- Commerce search at `/api/search` accepts `city`, `q`, `cuisine`, `max_price`, `min_rating`, `max_eta`, `veg` and optional `lat` and `lng` coordinates. ETA defaults to an approximate city centre.
-- The catalogue supports a browser-local cart and simulated order history. The review screen calls `POST /api/demo/preview` with a cart and food preferences.
+- Browse 120 restaurants and 3,000 dishes across six cities.
+- Filter by city, cuisine, price, rating, vegetarian options and delivery ETA.
+- Set food preferences and a delivery address. The address stays in browser storage.
+- Add items, review totals, place demo orders and track or cancel them.
+- Use Genie’s streaming, rule-based chat for multi-turn cart edits and order previews.
+- View tool activity and the live cart in the chat.
+
+## Local MCP
+
+Run the stdio server from the repository directory with
+
+```sh
+node apps/api/src/mcp-stdio.ts
+```
+
+An MCP client can launch that command with the repository as its working directory. The API and MCP process share `.local/twiggy.sqlite`. Set `TWIGGY_DEMO_DB` to use another database path.
+
+The local server exposes search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order and cancel_order.
+
+## Evaluation
+
+`npm run eval` runs all 40 supplied intents against fresh in-memory demo stores and writes [results](docs/eval-results.json). The runner measures task checks, observed cart constraint violations, tool calls and latency. The local engine makes no model API calls, so model cost is zero. Infrastructure costs are excluded.
 
 ## Project progress
 
-See [the daily log](docs/PROGRESS.md), [the roadmap](docs/ROADMAP.md) and [architecture](ARCHITECTURE.md). Each working day should end with a dated log entry, passing checks and a focused Git commit pushed to the project repository.
+See the [daily log](docs/PROGRESS.md), [roadmap](docs/ROADMAP.md) and [architecture](ARCHITECTURE.md). The original dataset and field guide are in [data](data/README.md).
 
-## Data
+## Release status
 
-The original field guide and intents are in [data/README.md](data/README.md) and [data/intents.json](data/intents.json). Restaurant and dish IDs are preserved. The source was the Twiggy Genie v1 challenge dataset.
-
-## Status
-
-Day 03 adds cart previews and browser-local demo orders. Account integration, server-side profiles and orders, MCP, Genie chat, evaluations and deployment remain on the roadmap. The test-token endpoint is not available yet.
+The database contains one shared demo workspace. Accounts, per-user data, the evaluation token endpoint and remote Streamable HTTP MCP remain pending. The local MCP server and rule-based chat are available for development. Deployment and full challenge verification remain pending.

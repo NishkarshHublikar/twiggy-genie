@@ -5,32 +5,15 @@ import { BrandMark, CuisineMark, PlateIllustration } from './Illustrations'
 import { Icon } from './Icons'
 import { ProfilePage } from './ProfilePage'
 import { CartPage } from './CartPage'
+import { GeniePage } from './GeniePage'
+import { demoRequest, demoTool, type DemoState } from './demo'
 import { readSavedProfile } from '../../../packages/shared/src/profile'
 import { searchCommerce } from '../../../packages/shared/src/commerce'
-import { cancelDemoOrder, dishRestriction, emptyCart, previewCart, setCartQuantity, type Cart, type DemoOrder } from '../../../packages/shared/src/cart'
+import { dishRestriction, emptyCart, type Cart, type DemoOrder } from '../../../packages/shared/src/cart'
+import type { Conversation } from '../../../packages/shared/src/chat'
 import type { FoodProfile } from '../../../packages/shared/src/types'
 import type { Catalogue, Restaurant } from './types'
 import './styles.css'
-
-function readLocalCart(): Cart {
-  try {
-    const value = JSON.parse(localStorage.getItem('twiggy-demo-cart') ?? 'null')
-    if (value && typeof value.restaurantId === 'string' && Array.isArray(value.items) &&
-      value.items.every((i: { dishId?: unknown; quantity?: unknown }) => typeof i?.dishId === 'string' && Number.isSafeInteger(i.quantity) && Number(i.quantity) > 0)) return value
-  } catch { /* Use an empty cart when browser storage is unavailable. */ }
-  return emptyCart()
-}
-
-function readLocalOrders(): DemoOrder[] {
-  try {
-    const value = JSON.parse(localStorage.getItem('twiggy-demo-orders') ?? '[]')
-    if (Array.isArray(value)) return value.filter((o) => o && typeof o.id === 'string' &&
-      typeof o.restaurantName === 'string' && Number.isFinite(o.placedAt) && Number.isFinite(o.etaMinutes) &&
-      Number.isFinite(o.total) && Array.isArray(o.items) &&
-      o.items.every((i: { name?: unknown; quantity?: unknown }) => typeof i?.name === 'string' && Number.isSafeInteger(i.quantity)))
-  } catch { /* Use an empty history when browser storage is unavailable. */ }
-  return []
-}
 
 function App() {
   const [profile, setProfile] = useState(() => {
@@ -38,8 +21,9 @@ function App() {
     catch { return readSavedProfile(null) }
   })
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
-  const [cart, setCart] = useState<Cart>(readLocalCart)
-  const [orders, setOrders] = useState<DemoOrder[]>(readLocalOrders)
+  const [cart, setCart] = useState<Cart>(emptyCart)
+  const [orders, setOrders] = useState<DemoOrder[]>([])
+  const [conversation, setConversation] = useState<Conversation>({ messages: [] })
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [city, setCity] = useState(profile.city)
@@ -49,7 +33,7 @@ function App() {
   const [maxEta, setMaxEta] = useState('')
   const [vegOnly, setVegOnly] = useState(false)
   const [selected, setSelected] = useState<Restaurant | null>(null)
-  const [page, setPage] = useState<'catalogue' | 'profile' | 'cart' | 'log'>('catalogue')
+  const [page, setPage] = useState<'catalogue' | 'profile' | 'cart' | 'genie' | 'log'>('catalogue')
   const [limit, setLimit] = useState(9)
 
   useEffect(() => {
@@ -59,12 +43,31 @@ function App() {
     return () => { active = false }
   }, [])
 
+  async function refreshDemo() {
+    const state = await demoRequest<DemoState>('state')
+    setCart(state.cart)
+    setOrders(state.orders)
+    setConversation(state.conversation)
+    return state
+  }
+
   useEffect(() => {
-    try {
-      localStorage.setItem('twiggy-demo-cart', JSON.stringify(cart))
-      localStorage.setItem('twiggy-demo-orders', JSON.stringify(orders))
-    } catch { setNotice('Browser storage is unavailable. Changes will last for this session.') }
-  }, [cart, orders])
+    let active = true
+    demoRequest<DemoState>('state').then(async (state) => {
+      if (!active) return
+      let saved = readSavedProfile(null)
+      try { saved = readSavedProfile(localStorage.getItem('twiggy-food-profile')) } catch { /* Browser storage may be unavailable. */ }
+      if (state.version === 0 && saved.address) {
+        await demoRequest('profile', { ...saved, address: '' })
+        state = await demoRequest<DemoState>('state')
+      }
+      if (!active) return
+      setCart(state.cart); setOrders(state.orders); setConversation(state.conversation)
+      setProfile({ ...state.profile, address: saved.address })
+      setCity(state.profile.city)
+    }).catch(() => { if (active) setNotice('Demo storage is unavailable. Please restart the API.') })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     if (!selected) return
@@ -81,8 +84,9 @@ function App() {
   }) : [], [catalogue, city, query, cuisine, maxPrice, maxEta, vegOnly])
   const menu = useMemo(() => catalogue?.dishes.filter((d) => d.restaurant_id === selected?.id) ?? [], [catalogue, selected])
 
-  function saveProfile(next: FoodProfile) {
+  async function saveProfile(next: FoodProfile) {
     try {
+      await demoRequest('profile', { ...next, address: '' })
       localStorage.setItem('twiggy-food-profile', JSON.stringify(next))
       setProfile(next)
       setCity(next.city)
@@ -93,10 +97,10 @@ function App() {
     }
   }
 
-  function changeQuantity(dishId: string, quantity: number) {
-    if (!catalogue) return false
+  async function changeQuantity(dishId: string, quantity: number) {
     try {
-      setCart(setCartQuantity(cart, dishId, quantity, catalogue, profile))
+      await demoTool('add_to_cart', { dish_id: dishId, quantity, mode: 'set' })
+      await refreshDemo()
       setNotice('')
       return true
     } catch (e) {
@@ -105,27 +109,31 @@ function App() {
     }
   }
 
-  function addDish(dishId: string) {
+  async function addDish(dishId: string) {
     const quantity = cart.items.find((item) => item.dishId === dishId)?.quantity ?? 0
-    if (changeQuantity(dishId, quantity + 1)) setNotice('Added to your cart.')
+    if (await changeQuantity(dishId, quantity + 1)) setNotice('Added to your cart.')
   }
 
-  function placeDemoOrder() {
-    if (!catalogue) return
+  async function placeDemoOrder(confirmationId: string, extra: boolean) {
     try {
-      const preview = previewCart(cart, catalogue, profile)
-      const placedAt = Date.now()
-      setOrders((current) => [{ ...preview, id: `DEMO-${placedAt}`, placedAt }, ...current])
-      setCart(emptyCart())
+      await demoTool('place_order', { confirmation_id: confirmationId, confirm_high_value: extra })
+      await refreshDemo()
       setNotice('Demo order placed. See order history for its status.')
-    } catch (e) { setNotice(e instanceof Error ? e.message : 'Unable to place demo order.') }
+      return true
+    } catch (e) { setNotice(e instanceof Error ? e.message : 'Unable to place demo order.'); return false }
   }
 
-  function cancelOrder(id: string) {
+  async function cancelOrder(id: string) {
     try {
-      setOrders(orders.map((order) => order.id === id ? cancelDemoOrder(order, Date.now()) : order))
+      await demoTool('cancel_order', { order_id: id })
+      await refreshDemo()
       setNotice('Demo order cancelled.')
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Unable to cancel order.') }
+  }
+
+  async function clearCart() {
+    try { await demoRequest('clear', {}); await refreshDemo() }
+    catch (e) { setNotice(e instanceof Error ? e.message : 'Unable to clear cart.') }
   }
 
   return <>
@@ -139,6 +147,7 @@ function App() {
           <button className={page === 'catalogue' ? 'active' : ''} onClick={() => setPage('catalogue')}><Icon name="grid" size={16}/> Catalogue</button>
           <button className={page === 'profile' ? 'active' : ''} onClick={() => setPage('profile')}><Icon name="user" size={16}/> Profile</button>
           <button className={page === 'cart' ? 'active' : ''} onClick={() => setPage('cart')}><Icon name="bag" size={16}/> Cart ({cart.items.reduce((n, i) => n + i.quantity, 0)})</button>
+          <button className={page === 'genie' ? 'active' : ''} onClick={() => setPage('genie')}>Genie</button>
           <button className={page === 'log' ? 'active' : ''} onClick={() => setPage('log')}><Icon name="book" size={16}/> Build log</button>
         </nav>
         <label className="city-select">
@@ -206,10 +215,12 @@ function App() {
         </section>
       </> : page === 'profile' ? <ProfilePage profile={profile} onSave={saveProfile}/> :
         page === 'cart' ? catalogue ? <CartPage cart={cart} catalogue={catalogue} profile={profile} orders={orders}
-          onQuantity={changeQuantity} onClear={() => setCart(emptyCart())} onPlace={placeDemoOrder} onCancel={cancelOrder}/> :
-          <p className="empty">{error || 'Loading catalogue…'}</p> : <BuildLog/>}
+          onQuantity={changeQuantity} onClear={clearCart} onPlace={placeDemoOrder} onCancel={cancelOrder}/> :
+          <p className="empty">{error || 'Loading catalogue…'}</p> :
+        page === 'genie' ? <GeniePage conversation={conversation} cart={cart} catalogue={catalogue} profile={profile}
+          onRefresh={refreshDemo} onCart={() => setPage('cart')}/> : <BuildLog/>}
     </main>
-    <footer className="site-footer"><span>Twiggy Genie</span><span>Commerce · Day 03</span></footer>
+    <footer className="site-footer"><span>Twiggy Genie</span><span>Genie · Day 04</span></footer>
     {selected && <div className="overlay" onMouseDown={() => setSelected(null)}>
       <section className="menu-panel" role="dialog" aria-modal="true" aria-labelledby="menu-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="panel-top"><span className="eyebrow">RESTAURANT MENU</span>
@@ -235,9 +246,9 @@ function BuildLog() {
   const steps = [
     ['01', 'Setup and catalogue', 'Dataset imported, typed catalogue and restaurant menus available.', 'Complete'],
     ['02', 'Profiles and commerce foundation', 'Browser preferences, search, ETA and status simulation added. Account integration remains pending.', 'Foundation complete'],
-    ['03', 'Commerce foundation', 'Cart review, dietary checks and local demo order tracking are available. Server orders and MCP remain pending.', 'Foundation complete'],
-    ['04', 'MCP and Genie chat', 'Complete integration and add streaming conversation, tool activity and a live cart.', 'Planned'],
-    ['05', 'Evals and release', 'Run the sample intents, document results and deploy.', 'Planned'],
+    ['03', 'Commerce', 'Persistent demo carts, previews, orders and tracking.', 'Demo complete'],
+    ['04', 'Local MCP and Genie chat', 'Local tools, streaming conversation, tool activity and a live cart.', 'Demo complete'],
+    ['05', 'Verification and release', 'Review eval results and finish the remaining integration and deployment.', 'Planned'],
   ] as const
   return <section className="log-page">
     <div className="eyebrow section-label">PROJECT JOURNAL</div><h1>Build log</h1>

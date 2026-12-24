@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react'
 import { demoOrderStatus, previewCart, type Cart, type CartPreview, type DemoOrder } from '../../../packages/shared/src/cart'
 import type { Catalogue, FoodProfile } from '../../../packages/shared/src/types'
 import { Icon } from './Icons'
+import { demoTool } from './demo'
 
 export function CartPage({ cart, catalogue, profile, orders, onQuantity, onClear, onPlace, onCancel }: {
   cart: Cart; catalogue: Catalogue; profile: FoodProfile; orders: DemoOrder[]
   onQuantity: (dishId: string, quantity: number) => void
   onClear: () => void
-  onPlace: (preview: CartPreview) => void
+  onPlace: (confirmationId: string, extra: boolean) => Promise<boolean>
   onCancel: (id: string) => void
 }) {
   const [tab, setTab] = useState<'cart' | 'orders'>('cart')
   const [reviewing, setReviewing] = useState(false)
+  const [confirmationId, setConfirmationId] = useState('')
   const [reviewError, setReviewError] = useState('')
   const [reviewLoading, setReviewLoading] = useState(false)
   const [extra, setExtra] = useState(false)
@@ -35,12 +37,8 @@ export function CartPage({ cart, catalogue, profile, orders, onQuantity, onClear
     setReviewLoading(true)
     setReviewError('')
     try {
-      const response = await fetch('/api/demo/preview', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cart, profile: { ...profile, address: '' } }),
-      })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error ?? 'Unable to review cart.')
+      const result = await demoTool<{ confirmation_id: string }>('preview_order')
+      setConfirmationId(result.confirmation_id)
       setReviewing(true)
     } catch (e) {
       setReviewError(e instanceof Error ? e.message : 'Unable to review cart.')
@@ -49,7 +47,7 @@ export function CartPage({ cart, catalogue, profile, orders, onQuantity, onClear
   return <section className="cart-page">
     <div className="eyebrow section-label">ORDERING</div>
     <h1>Your cart</h1>
-    <p className="profile-intro">Review your items and follow simulated orders in this browser.</p>
+    <p className="profile-intro">Review your items and follow orders in the shared local demo.</p>
     <div className="cart-tabs">
       <button className={tab === 'cart' ? 'active' : ''} onClick={() => setTab('cart')}>Cart ({cart.items.reduce((n, i) => n + i.quantity, 0)})</button>
       <button className={tab === 'orders' ? 'active' : ''} onClick={() => setTab('orders')}>Order history ({orders.length})</button>
@@ -83,8 +81,10 @@ export function CartPage({ cart, catalogue, profile, orders, onQuantity, onClear
             <div className="review-area">
               <p>Confirm this simulated order for ₹{preview.total}.</p>
               {preview.needsExtraConfirmation && <label><input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)}/> I confirm the total is above ₹2,000.</label>}
-              <button className="primary-button" disabled={preview.needsExtraConfirmation && !extra} onClick={() => {
-                onPlace(preview!); setReviewing(false); setExtra(false); setTab('orders'); setNow(Date.now())
+              <button className="primary-button" disabled={preview.needsExtraConfirmation && !extra} onClick={async () => {
+                if (await onPlace(confirmationId, extra)) {
+                  setReviewing(false); setExtra(false); setTab('orders'); setNow(Date.now())
+                } else { setReviewing(false); setExtra(false); setReviewError('Please review your cart again.') }
               }}>Place demo order</button>
             </div>}
         </aside>
