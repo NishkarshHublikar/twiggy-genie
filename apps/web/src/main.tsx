@@ -220,7 +220,7 @@ function App() {
         page === 'genie' ? <GeniePage conversation={conversation} cart={cart} catalogue={catalogue} profile={profile}
           onRefresh={refreshDemo} onCart={() => setPage('cart')}/> : <BuildLog/>}
     </main>
-    <footer className="site-footer"><span>Twiggy Genie</span><span>Genie · Day 04</span></footer>
+    <footer className="site-footer"><span>Twiggy Genie</span><span>Genie · Day 03</span></footer>
     {selected && <div className="overlay" onMouseDown={() => setSelected(null)}>
       <section className="menu-panel" role="dialog" aria-modal="true" aria-labelledby="menu-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="panel-top"><span className="eyebrow">RESTAURANT MENU</span>
@@ -246,8 +246,8 @@ function BuildLog() {
   const steps = [
     ['01', 'Setup and catalogue', 'Dataset imported, typed catalogue and restaurant menus available.', 'Complete'],
     ['02', 'Profiles and commerce foundation', 'Browser preferences, search, ETA and status simulation added. Account integration remains pending.', 'Foundation complete'],
-    ['03', 'Commerce', 'Persistent demo carts, previews, orders and tracking.', 'Demo complete'],
-    ['04', 'Local MCP and Genie chat', 'Local tools, streaming conversation, tool activity and a live cart.', 'Demo complete'],
+    ['03', 'Commerce, local MCP and Genie', 'Persistent demo commerce, local tools, streaming conversation, live cart and initial evals.', 'Demo complete'],
+    ['04', 'Remaining integration', 'Complete the outstanding account, remote MCP and agent work before release verification.', 'Planned'],
     ['05', 'Verification and release', 'Review eval results and finish the remaining integration and deployment.', 'Planned'],
   ] as const
   return <section className="log-page">

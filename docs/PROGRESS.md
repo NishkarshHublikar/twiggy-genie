@@ -39,7 +39,7 @@ Account creation, login, server-side profile persistence and the evaluation toke
 - Added expiring, cart-versioned order previews and high-value confirmation in the demo.
 - Verified persistence across database reopen and order status simulation.
 
-## Day 04 · Local MCP, Genie and evaluations
+## Day 03 · Local MCP, Genie and evaluations
 
 - Added eight typed MCP tools through a local stdio server and tested it with the SDK client.
 - Added streaming rule-based Genie chat, tool traces, cart edits and a live cart panel.
@@ -47,9 +47,11 @@ Account creation, login, server-side profile persistence and the evaluation toke
 - The latest run passed 34 of 40 intent checks with zero observed cart constraint violations. The runner uses the local engine directly and excludes infrastructure costs. Model cost is zero.
 - All 19 automated tests and the production build passed.
 
-### Remaining for release
+### Day 03 remaining for release
 
-The demo uses one shared workspace. Accounts, per-user persistence, the test-token endpoint, remote Streamable HTTP MCP, a model-backed agent and deployment remain pending. Six local intent checks did not pass, including one unsupported check. Day 05 verification must account for these gaps.
+The demo uses one shared workspace. Accounts, per-user persistence, the test-token endpoint, remote Streamable HTTP MCP, a model-backed agent and deployment remain pending. Six local intent checks did not pass, including one unsupported check. Day 04 is planned for remaining integration and Day 05 for release verification.
+
+The earlier pushed commit labels included Day 04 in error. Both commits belong to Day 03.
 
 ## Day 03 · Cart and order demo
 
