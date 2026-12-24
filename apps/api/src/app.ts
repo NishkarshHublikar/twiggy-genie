@@ -5,14 +5,71 @@ import { previewCart, type Cart } from '../../../packages/shared/src/cart.ts'
 import { profileErrors } from '../../../packages/shared/src/profile.ts'
 import type { FoodProfile } from '../../../packages/shared/src/types.ts'
 import { readCatalogue } from './data.ts'
+import { DemoStore } from './store.ts'
+import { CommerceTools, toolNames, type ToolName } from './tools.ts'
+import { runGenie } from './genie.ts'
+import type { Conversation } from '../../../packages/shared/src/chat.ts'
+import { setTimeout as delay } from 'node:timers/promises'
 
-export function createCatalogueServer() {
+async function readBody(request: import('node:http').IncomingMessage): Promise<unknown> {
+  let body = ''
+  for await (const chunk of request) {
+    body += chunk.toString()
+    if (body.length > 32_000) throw new Error('Request is too large.')
+  }
+  return JSON.parse(body)
+}
+
+export function createCatalogueServer(databasePath?: string) {
   const catalogue = readCatalogue()
-  return createServer(async (request, response) => {
+  const store = new DemoStore(catalogue, databasePath)
+  const tools = new CommerceTools(catalogue, store)
+  const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
     const send = (status: number, body: unknown) => {
       response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
       response.end(JSON.stringify(body))
+    }
+    if (url.pathname === '/api/demo/state' && request.method === 'GET') {
+      return send(200, { ...store.state(), orders: store.orders(), conversation: store.conversation<Conversation>({ messages: [] }) })
+    }
+    if (url.pathname === '/api/demo/clear' && request.method === 'POST') return send(200, { cart: store.clearCart() })
+    if (url.pathname === '/api/demo/profile' && request.method === 'POST') {
+      try {
+        const profile = await readBody(request) as FoodProfile
+        if (!profile || typeof profile.city !== 'string' || typeof profile.diet !== 'string' || !Array.isArray(profile.allergens)) {
+          return send(400, { error: 'Invalid food preferences.' })
+        }
+        return send(200, { profile: store.updateProfile(profile) })
+      } catch (error) { return send(400, { error: error instanceof Error ? error.message : 'Unable to save profile.' }) }
+    }
+    if (url.pathname === '/api/demo/tools' && request.method === 'POST') {
+      try {
+        const input = await readBody(request) as { name: ToolName; arguments: unknown }
+        if (!toolNames.includes(input.name)) return send(400, { error: 'Unknown tool.' })
+        return send(200, tools.call(input.name, input.arguments ?? {}))
+      } catch (error) { return send(400, { error: error instanceof Error ? error.message : 'Tool failed.' }) }
+    }
+    if (url.pathname === '/api/demo/chat' && request.method === 'POST') {
+      try {
+        const input = await readBody(request) as { message: string }
+        if (typeof input?.message !== 'string' || !input.message.trim() || input.message.length > 1000) {
+          return send(400, { error: 'Enter a message of up to 1,000 characters.' })
+        }
+        const reply = runGenie(input.message, catalogue, store, tools)
+        response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' })
+        const event = (data: unknown) => response.write(`data: ${JSON.stringify(data)}\n\n`)
+        for (const step of reply.steps ?? []) event({ type: 'tool', step })
+        for (const chunk of reply.text.match(/.{1,28}(?:\s|$)|.{1,28}/g) ?? []) {
+          event({ type: 'delta', text: chunk })
+          await delay(12)
+        }
+        event({ type: 'done', message: reply })
+        return response.end()
+      } catch (error) {
+        if (response.headersSent) return response.end()
+        return send(400, { error: error instanceof Error ? error.message : 'Unable to respond.' })
+      }
     }
     if (url.pathname === '/api/demo/preview' && request.method === 'POST') {
       try {
@@ -71,4 +128,6 @@ export function createCatalogueServer() {
     }
     return send(404, { error: 'Not found' })
   })
+  server.on('close', () => store.close())
+  return server
 }

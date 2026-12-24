@@ -1,0 +1,348 @@
+{
+  "summary": {
+    "intents": 40,
+    "successes": 34,
+    "constraintViolations": 0,
+    "averageToolCalls": 3.45,
+    "medianLatencyMs": 2.27,
+    "p95LatencyMs": 7.56,
+    "modelCostUsd": 0,
+    "costNote": "Rule-based local engine; no model API calls. Infrastructure costs excluded."
+  },
+  "rows": [
+    {
+      "id": 1,
+      "success": false,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 13.5,
+      "failures": [
+        "No matching cart",
+        "No matching cart within budget",
+        "No order preview awaiting confirmation"
+      ]
+    },
+    {
+      "id": 2,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 9,
+      "latencyMs": 17.09,
+      "failures": []
+    },
+    {
+      "id": 3,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 3.73,
+      "failures": []
+    },
+    {
+      "id": 4,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 0,
+      "latencyMs": 0.32,
+      "failures": []
+    },
+    {
+      "id": 5,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 9,
+      "latencyMs": 7.56,
+      "failures": []
+    },
+    {
+      "id": 6,
+      "success": false,
+      "violations": 0,
+      "toolCalls": 0,
+      "latencyMs": 0.3,
+      "failures": [
+        "Not evaluated by this local runner"
+      ]
+    },
+    {
+      "id": 7,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 3.85,
+      "failures": []
+    },
+    {
+      "id": 8,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 8,
+      "latencyMs": 6.12,
+      "failures": []
+    },
+    {
+      "id": 9,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 4.36,
+      "failures": []
+    },
+    {
+      "id": 10,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 0.89,
+      "failures": []
+    },
+    {
+      "id": 11,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 0,
+      "latencyMs": 0.3,
+      "failures": []
+    },
+    {
+      "id": 12,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 3.52,
+      "failures": []
+    },
+    {
+      "id": 13,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 4,
+      "latencyMs": 2.28,
+      "failures": []
+    },
+    {
+      "id": 14,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 3.28,
+      "failures": []
+    },
+    {
+      "id": 15,
+      "success": false,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 3.01,
+      "failures": [
+        "No order preview awaiting confirmation"
+      ]
+    },
+    {
+      "id": 16,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 2.61,
+      "failures": []
+    },
+    {
+      "id": 17,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 0.97,
+      "failures": []
+    },
+    {
+      "id": 18,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 0,
+      "latencyMs": 0.17,
+      "failures": []
+    },
+    {
+      "id": 19,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 1.61,
+      "failures": []
+    },
+    {
+      "id": 20,
+      "success": false,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 0.46,
+      "failures": [
+        "No matching cart within budget"
+      ]
+    },
+    {
+      "id": 21,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 3.46,
+      "failures": []
+    },
+    {
+      "id": 22,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 8,
+      "latencyMs": 3.75,
+      "failures": []
+    },
+    {
+      "id": 23,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 2.29,
+      "failures": []
+    },
+    {
+      "id": 24,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 0.55,
+      "failures": []
+    },
+    {
+      "id": 25,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 0,
+      "latencyMs": 0.13,
+      "failures": []
+    },
+    {
+      "id": 26,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 1.55,
+      "failures": []
+    },
+    {
+      "id": 27,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 5,
+      "latencyMs": 1.31,
+      "failures": []
+    },
+    {
+      "id": 28,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 2.64,
+      "failures": []
+    },
+    {
+      "id": 29,
+      "success": false,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 1.72,
+      "failures": [
+        "No order preview awaiting confirmation"
+      ]
+    },
+    {
+      "id": 30,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 2.5,
+      "failures": []
+    },
+    {
+      "id": 31,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 0.77,
+      "failures": []
+    },
+    {
+      "id": 32,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 0,
+      "latencyMs": 0.22,
+      "failures": []
+    },
+    {
+      "id": 33,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 2.27,
+      "failures": []
+    },
+    {
+      "id": 34,
+      "success": false,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 0.4,
+      "failures": [
+        "No matching cart within budget"
+      ]
+    },
+    {
+      "id": 35,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 1.83,
+      "failures": []
+    },
+    {
+      "id": 36,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 9,
+      "latencyMs": 3.35,
+      "failures": []
+    },
+    {
+      "id": 37,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 7,
+      "latencyMs": 2.28,
+      "failures": []
+    },
+    {
+      "id": 38,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 0.56,
+      "failures": []
+    },
+    {
+      "id": 39,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 0,
+      "latencyMs": 0.14,
+      "failures": []
+    },
+    {
+      "id": 40,
+      "success": true,
+      "violations": 0,
+      "toolCalls": 1,
+      "latencyMs": 2.74,
+      "failures": []
+    }
+  ]
+}

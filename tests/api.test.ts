@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { createCatalogueServer } from '../apps/api/src/app.ts'
 
 test('catalogue API returns filtered restaurants and menus', async () => {
-  const server = createCatalogueServer()
+  const server = createCatalogueServer(':memory:')
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address() as AddressInfo
@@ -37,6 +37,17 @@ test('catalogue API returns filtered restaurants and menus', async () => {
     assert.equal(summary.subtotal, 686)
     assert.equal(summary.total, 720)
     assert.equal(summary.exceedsBudget, true)
+    const chat = await fetch(base + '/api/demo/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Show my cart' }),
+    })
+    assert.equal(chat.status, 200)
+    assert.match(chat.headers.get('content-type') ?? '', /text\/event-stream/)
+    const events = await chat.text()
+    assert.match(events, /"type":"tool"/)
+    assert.match(events, /"type":"done"/)
+    const state = await fetch(base + '/api/demo/state').then((r) => r.json())
+    assert.equal(state.conversation.messages.length, 2)
   } finally {
     server.close()
     await once(server, 'close')

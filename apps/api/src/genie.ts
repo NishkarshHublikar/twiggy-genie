@@ -1,0 +1,203 @@
+import type { Catalogue, Dish, FoodProfile } from '../../../packages/shared/src/types.ts'
+import type { ChatMessage, Conversation, ToolStep } from '../../../packages/shared/src/chat.ts'
+import { dishRestriction, previewCart, type Cart, type CartPreview } from '../../../packages/shared/src/cart.ts'
+import { CommerceTools, type ToolName } from './tools.ts'
+import type { DemoStore } from './store.ts'
+import { cityCentres, deliveryEta } from '../../../packages/shared/src/commerce.ts'
+
+const foods = ['prawn', 'paneer', 'dosa', 'biryani', 'noodles', 'rice', 'curry', 'thali', 'roti', 'samosa', 'idli', 'pasta', 'pizza', 'upma', 'chicken', 'dal', 'chaat', 'egg', 'fried', 'salad', 'khichdi']
+const numbers: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 }
+
+export function runGenie(message: string, catalogue: Catalogue, store: DemoStore, tools: CommerceTools): ChatMessage {
+  const conversation = store.conversation<Conversation>({ messages: [] })
+  const steps: ToolStep[] = []
+  const call = (name: ToolName, input: unknown) => {
+    if (name === 'preview_order' || name === 'place_order') {
+      const constraints = conversation.constraints
+      if (constraints) {
+        const { cart, profile } = store.state()
+        const preview = previewCart(cart, catalogue, profile)
+        const dishes = cart.items.map((item) => catalogue.dishes.find((d) => d.id === item.dishId)!)
+        if (preview.total > constraints.maxTotal || (constraints.maxEta && preview.etaMinutes > constraints.maxEta) ||
+          dishes.some((d) => d.allergens.some((a) => constraints.excluded.includes(a)) ||
+            (constraints.veg && d.veg_type !== 'veg') || (constraints.jain && !d.jain_friendly) ||
+            (constraints.spicy && d.spice_level < 4))) {
+          throw new Error('Your cart no longer matches the requested budget, delivery time or food preferences. Please adjust it before ordering.')
+        }
+      }
+    }
+    if (steps.length >= 8) throw new Error('This request needs too many steps. Please narrow it down.')
+    const result = tools.call(name, input)
+    steps.push({ name, detail: JSON.stringify(input) })
+    return result
+  }
+  const text = message.trim()
+  const lower = text.toLowerCase()
+  if (!/^(yes|y|confirm|go ahead|place (it|the order)|sure)[.! ]*$/i.test(text)) {
+    conversation.pendingConfirmation = undefined
+    conversation.awaitingExtra = false
+  }
+  let reply = ''
+  try {
+    const yes = /^(yes|y|confirm|go ahead|place (it|the order)|sure)[.! ]*$/i.test(text)
+    if (yes && conversation.pendingConfirmation) {
+      if (conversation.awaitingExtra) {
+        const result = call('place_order', { confirmation_id: conversation.pendingConfirmation, confirm_high_value: true })
+        const order = result.order as { id: string; total: number }
+        reply = `Demo order ${order.id} placed for ₹${order.total}.`
+        conversation.pendingConfirmation = undefined
+        conversation.awaitingExtra = false
+        conversation.constraints = undefined
+      } else {
+        const current = call('view_cart', {}).preview as CartPreview | null
+        if (current?.needsExtraConfirmation) {
+          conversation.awaitingExtra = true
+          reply = 'The total is above ₹2,000. Please confirm once more by saying yes.'
+        } else {
+          const result = call('place_order', { confirmation_id: conversation.pendingConfirmation })
+          const order = result.order as { id: string; total: number }
+          reply = `Demo order ${order.id} placed for ₹${order.total}.`
+          conversation.pendingConfirmation = undefined
+          conversation.constraints = undefined
+        }
+      }
+    } else if (/\b(track|status)\b/.test(lower)) {
+      const id = lower.match(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/)?.[0] ?? store.orders()[0]?.id
+      if (!id) reply = 'There are no demo orders to track yet.'
+      else {
+        const result = call('track_order', { order_id: id })
+        reply = `Order ${id} is ${String(result.status).replaceAll('_', ' ').toLowerCase()}.`
+      }
+    } else if (/\bcancel\b/.test(lower)) {
+      const id = lower.match(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/)?.[0] ?? store.orders()[0]?.id
+      if (!id) reply = 'There are no demo orders to cancel.'
+      else { call('cancel_order', { order_id: id }); reply = `Order ${id} was cancelled.` }
+    } else if (/\b(clear|empty)\b.*\bcart\b/.test(lower)) {
+      const cart = call('view_cart', {}).cart as Cart
+      for (const item of cart.items) call('add_to_cart', { dish_id: item.dishId, quantity: 0, mode: 'set' })
+      conversation.pendingConfirmation = undefined
+      conversation.awaitingExtra = false
+      conversation.constraints = undefined
+      reply = 'Your cart is empty.'
+    } else if (/\b(show|view|review|preview)\b.*\bcart\b|^cart$/.test(lower)) {
+      const result = call('view_cart', {})
+      reply = result.preview ? `Your cart total is ₹${(result.preview as CartPreview).total}.` : 'Your cart is empty.'
+    } else if (/\b(order|checkout|check out)\b/.test(lower) && /\b(confirm|preview|review|place)\b/.test(lower) && store.state().cart.items.length && !foods.some((f) => lower.includes(f))) {
+      const result = call('preview_order', {})
+      const preview = result.preview as CartPreview
+      conversation.pendingConfirmation = String(result.confirmation_id)
+      conversation.awaitingExtra = false
+      reply = `Your order from ${preview.restaurantName} totals ₹${preview.total}, with an ETA of ${preview.etaMinutes} minutes. Say yes to place it.`
+    } else if (yes) {
+      reply = 'There is no order preview waiting for confirmation. Ask me to review your cart first.'
+    } else {
+      const quantityMatch = lower.match(/\b(?:make it|quantity|set (?:it|to)|add)\s+(\d+|one|two|three|four|five)\b/)
+      const swap = /\b(swap|replace|less spicy|less spice)\b/.test(lower)
+      const foodText = lower.replace(/(?:allergic to|without|no)\s+\w+/g, '')
+      const food = foods.find((f) => new RegExp(`\\b${f}\\b`).test(foodText))
+      const cuisine = ['Chinese', 'Desserts', 'Seafood', 'North Indian', 'South Indian', 'Healthy', 'Street Food']
+        .find((c) => foodText.includes(c.toLowerCase())) ?? (/\bdessert\b/.test(foodText) ? 'Desserts' : undefined)
+      const generic = /\b(jain|vegetarian|veg)\b.*\b(food|lunch|dinner|meal)\b/.test(foodText) ||
+        (/\bspicy\b/.test(foodText) && /\b(vegetarian|veg|jain)\b/.test(foodText))
+      const previous = catalogue.dishes.find((d) => d.id === conversation.lastDishId)
+      if (quantityMatch && !food && previous && !swap) {
+        const quantity = Number(quantityMatch[1]) || numbers[quantityMatch[1]]
+        call('add_to_cart', { dish_id: previous.id, quantity, mode: 'set' })
+        const result = call('preview_order', {})
+        const preview = result.preview as CartPreview
+        conversation.pendingConfirmation = String(result.confirmation_id)
+        conversation.awaitingExtra = false
+        reply = `Updated to ${quantity} × ${previous.name}. Total ₹${preview.total}. Say yes to place the order.`
+      } else if (!food && !cuisine && !generic && !swap && !conversation.pendingRequest) {
+        conversation.pendingRequest = text
+        reply = 'What kind of food would you like, such as dosa, paneer or biryani?'
+      } else {
+        const request = [conversation.pendingRequest, text].filter(Boolean).join(' ')
+        const requestLower = request.toLowerCase()
+        const target = food ?? foods.find((f) => new RegExp(`\\b${f}\\b`).test(
+          requestLower.replace(/(?:allergic to|without|no)\s+\w+/g, ''))) ??
+          (swap && previous ? foods.find((f) => previous.name.toLowerCase().includes(f)) : undefined)
+        if (!target && !cuisine && !generic) {
+          conversation.pendingRequest = request
+          reply = 'Which dish or food type should I look for?'
+        } else {
+          const profile: FoodProfile = store.state().profile
+          const prior = swap ? conversation.constraints : undefined
+          const explicitBudget = requestLower.match(/(?:under|below|budget(?: of)?|less than)\s*₹?\s*(\d+)(?!\d|\s*min)/)?.[1]
+          const budget = Number(explicitBudget ?? prior?.maxTotal ?? profile.budget)
+          const eta = Number(requestLower.match(/(?:within|under|in|by)\s*(\d+)\s*(?:min|minute)/)?.[1] ?? prior?.maxEta ?? 0)
+          const excluded = ['peanut', 'dairy', 'egg', 'gluten', 'shellfish', 'soy', 'tree_nut']
+            .filter((a) => {
+              const name = a.replace('_', ' ')
+              return requestLower.includes(`no ${name}`) || requestLower.includes(`without ${name}`) ||
+                requestLower.includes(`allergic to ${name}`) || requestLower.includes(`${name} free`)
+            })
+          for (const allergen of prior?.excluded ?? []) if (!excluded.includes(allergen)) excluded.push(allergen as typeof excluded[number])
+          const veg = !!prior?.veg || /\b(veg|vegetarian|jain)\b/.test(requestLower) || profile.diet === 'veg' || profile.diet === 'jain'
+          const requestedQuantity = requestLower.match(/\b(?:order|for|give me)\s+(\d+|one|two|three|four|five)\b/)?.[1]
+          const count = requestedQuantity ? Number(requestedQuantity) || numbers[requestedQuantity] : 1
+          const requestedFoods = foods.filter((f) => new RegExp(`\\b${f}\\b`).test(requestLower
+            .replace(/(?:allergic to|without|no)\s+\w+/g, '')))
+          conversation.constraints = { maxTotal: budget, excluded, veg, jain: /\bjain\b/.test(requestLower),
+            maxEta: eta, spicy: /\bspicy\b/.test(requestLower) && !swap }
+          const search = call('search_restaurants', { max_price: budget, max_eta: eta || undefined, veg, cuisine })
+          const restaurants = search.restaurants as { id: string }[]
+          let candidates: Dish[] = []
+          const relevant = restaurants.filter((r) => catalogue.dishes.some((d) =>
+            d.restaurant_id === r.id && (!target || d.name.toLowerCase().includes(target)) &&
+            (swap || requestedFoods.every((f) => d.name.toLowerCase().includes(f))) &&
+            !dishRestriction(d, profile) && !d.allergens.some((a) => excluded.includes(a)) &&
+            (!veg || d.veg_type === 'veg') && (!/\bjain\b/.test(requestLower) || d.jain_friendly) &&
+            (!/\bspicy\b/.test(requestLower) || swap || d.spice_level >= 4) &&
+            (!eta || deliveryEta(d.prep_minutes, catalogue.restaurants.find((item) => item.id === r.id)!,
+              cityCentres[profile.city] ?? cityCentres[catalogue.restaurants.find((item) => item.id === r.id)!.city]) <= eta) &&
+            (d.price * count + 34 <= budget || (!explicitBudget && d.price * count + 34 > 2000))))
+          for (const restaurant of relevant.slice(0, 4)) {
+            const menu = call('get_menu', { restaurant_id: restaurant.id })
+            candidates.push(...(menu.dishes as Dish[]).filter((d) => !target || d.name.toLowerCase().includes(target)))
+          }
+          candidates = candidates.filter((d) => {
+            const restaurant = catalogue.restaurants.find((r) => r.id === d.restaurant_id)!
+            return (!eta || deliveryEta(d.prep_minutes, restaurant, cityCentres[profile.city] ?? cityCentres[restaurant.city]) <= eta)
+          }).filter((d) => !dishRestriction(d, profile) &&
+            (swap || requestedFoods.every((f) => d.name.toLowerCase().includes(f))) &&
+            (!veg || d.veg_type === 'veg') && (!/\bjain\b/.test(requestLower) || d.jain_friendly) &&
+            !d.allergens.some((a) => excluded.includes(a)) &&
+            (d.price * count + 34 <= budget || (!explicitBudget && d.price * count + 34 > 2000)) &&
+            (!/\bspicy\b/.test(requestLower) || swap || d.spice_level >= 4) &&
+            (!swap || !previous || (d.restaurant_id === previous.restaurant_id && d.spice_level < previous.spice_level)))
+          candidates.sort((a, b) => b.rating - a.rating || a.price - b.price)
+          const chosen = candidates[0]
+          if (!chosen) {
+            reply = 'I could not find a matching dish within those constraints. Would you like to change the food type or budget?'
+          } else {
+            const cart = store.state().cart
+            if (cart.restaurantId && cart.restaurantId !== chosen.restaurant_id) {
+              reply = 'Your cart contains another restaurant. Please clear it first if you want to switch.'
+            } else {
+              const quantity = swap && previous ? cart.items.find((i) => i.dishId === previous.id)?.quantity ?? 1 : 1
+              const finalCount = requestedQuantity ? count : quantity
+              if (!explicitBudget && chosen.price * finalCount + 34 > 2000) conversation.constraints.maxTotal = chosen.price * finalCount + 34
+              if (swap && previous) call('add_to_cart', { dish_id: previous.id, quantity: 0, mode: 'set' })
+              call('add_to_cart', { dish_id: chosen.id, quantity: finalCount, mode: 'set' })
+              const result = call('preview_order', {})
+              const preview = result.preview as CartPreview
+              conversation.lastDishId = chosen.id
+              conversation.pendingConfirmation = String(result.confirmation_id)
+              conversation.awaitingExtra = false
+              conversation.pendingRequest = undefined
+              reply = `Your cart has ${chosen.name}. Total ₹${preview.total}, ETA ${preview.etaMinutes} minutes. Say yes to place the order.`
+            }
+          }
+        }
+      }
+    }
+  } catch (error) {
+    reply = error instanceof Error ? error.message : 'I could not complete that request.'
+    conversation.pendingConfirmation = undefined
+    conversation.awaitingExtra = false
+  }
+  conversation.messages.push({ role: 'user', text }, { role: 'genie', text: reply, steps })
+  store.saveConversation(conversation)
+  return conversation.messages.at(-1)!
+}
