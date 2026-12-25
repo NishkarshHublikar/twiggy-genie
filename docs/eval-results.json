@@ -4,8 +4,8 @@
     "successes": 34,
     "constraintViolations": 0,
     "averageToolCalls": 3.45,
-    "medianLatencyMs": 2.27,
-    "p95LatencyMs": 7.56,
+    "medianLatencyMs": 1.74,
+    "p95LatencyMs": 7.15,
     "modelCostUsd": 0,
     "costNote": "Rule-based local engine; no model API calls. Infrastructure costs excluded."
   },
@@ -15,7 +15,7 @@
       "success": false,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 13.5,
+      "latencyMs": 17.53,
       "failures": [
         "No matching cart",
         "No matching cart within budget",
@@ -27,7 +27,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 9,
-      "latencyMs": 17.09,
+      "latencyMs": 20.65,
       "failures": []
     },
     {
@@ -35,7 +35,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 3.73,
+      "latencyMs": 3.37,
       "failures": []
     },
     {
@@ -43,7 +43,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.32,
+      "latencyMs": 0.25,
       "failures": []
     },
     {
@@ -51,7 +51,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 9,
-      "latencyMs": 7.56,
+      "latencyMs": 7.15,
       "failures": []
     },
     {
@@ -59,7 +59,7 @@
       "success": false,
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.3,
+      "latencyMs": 0.62,
       "failures": [
         "Not evaluated by this local runner"
       ]
@@ -69,7 +69,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 3.85,
+      "latencyMs": 5.7,
       "failures": []
     },
     {
@@ -77,7 +77,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 8,
-      "latencyMs": 6.12,
+      "latencyMs": 5.6,
       "failures": []
     },
     {
@@ -85,7 +85,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 4.36,
+      "latencyMs": 3.06,
       "failures": []
     },
     {
@@ -93,7 +93,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.89,
+      "latencyMs": 0.56,
       "failures": []
     },
     {
@@ -101,7 +101,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.3,
+      "latencyMs": 0.16,
       "failures": []
     },
     {
@@ -109,7 +109,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 3.52,
+      "latencyMs": 2.54,
       "failures": []
     },
     {
@@ -117,7 +117,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 4,
-      "latencyMs": 2.28,
+      "latencyMs": 1.75,
       "failures": []
     },
     {
@@ -125,7 +125,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 3.28,
+      "latencyMs": 3,
       "failures": []
     },
     {
@@ -133,7 +133,7 @@
       "success": false,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 3.01,
+      "latencyMs": 2.88,
       "failures": [
         "No order preview awaiting confirmation"
       ]
@@ -143,7 +143,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 2.61,
+      "latencyMs": 1.96,
       "failures": []
     },
     {
@@ -151,7 +151,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.97,
+      "latencyMs": 0.63,
       "failures": []
     },
     {
@@ -159,7 +159,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.17,
+      "latencyMs": 0.16,
       "failures": []
     },
     {
@@ -167,7 +167,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 1.61,
+      "latencyMs": 1.74,
       "failures": []
     },
     {
@@ -185,7 +185,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 3.46,
+      "latencyMs": 2.57,
       "failures": []
     },
     {
@@ -193,7 +193,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 8,
-      "latencyMs": 3.75,
+      "latencyMs": 3.19,
       "failures": []
     },
     {
@@ -201,7 +201,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 2.29,
+      "latencyMs": 2.41,
       "failures": []
     },
     {
@@ -209,7 +209,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.55,
+      "latencyMs": 0.64,
       "failures": []
     },
     {
@@ -217,7 +217,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.13,
+      "latencyMs": 0.12,
       "failures": []
     },
     {
@@ -225,7 +225,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 1.55,
+      "latencyMs": 1.23,
       "failures": []
     },
     {
@@ -233,7 +233,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 5,
-      "latencyMs": 1.31,
+      "latencyMs": 1.27,
       "failures": []
     },
     {
@@ -241,7 +241,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 2.64,
+      "latencyMs": 2.32,
       "failures": []
     },
     {
@@ -249,7 +249,7 @@
       "success": false,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 1.72,
+      "latencyMs": 1.15,
       "failures": [
         "No order preview awaiting confirmation"
       ]
@@ -259,7 +259,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 2.5,
+      "latencyMs": 1.99,
       "failures": []
     },
     {
@@ -267,7 +267,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.77,
+      "latencyMs": 0.56,
       "failures": []
     },
     {
@@ -275,7 +275,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.22,
+      "latencyMs": 0.19,
       "failures": []
     },
     {
@@ -283,7 +283,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 2.27,
+      "latencyMs": 1.74,
       "failures": []
     },
     {
@@ -291,7 +291,7 @@
       "success": false,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.4,
+      "latencyMs": 0.33,
       "failures": [
         "No matching cart within budget"
       ]
@@ -301,7 +301,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 1.83,
+      "latencyMs": 2.62,
       "failures": []
     },
     {
@@ -309,7 +309,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 9,
-      "latencyMs": 3.35,
+      "latencyMs": 4.12,
       "failures": []
     },
     {
@@ -317,7 +317,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 2.28,
+      "latencyMs": 1.74,
       "failures": []
     },
     {
@@ -325,7 +325,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.56,
+      "latencyMs": 0.42,
       "failures": []
     },
     {
@@ -333,7 +333,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.14,
+      "latencyMs": 0.13,
       "failures": []
     },
     {
@@ -341,7 +341,7 @@
       "success": true,
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 2.74,
+      "latencyMs": 2.08,
       "failures": []
     }
   ]

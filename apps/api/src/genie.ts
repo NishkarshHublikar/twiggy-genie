@@ -82,6 +82,29 @@ export function runGenie(message: string, catalogue: Catalogue, store: DemoStore
     } else if (/\b(show|view|review|preview)\b.*\bcart\b|^cart$/.test(lower)) {
       const result = call('view_cart', {})
       reply = result.preview ? `Your cart total is ₹${(result.preview as CartPreview).total}.` : 'Your cart is empty.'
+    } else if (/\b(best|recommend|suggest|recommendation)\b/.test(lower) && /\b(dish|food|meal|have|eat|veg|nonveg|biryani)\b/.test(lower)) {
+      const profile = store.state().profile
+      const city = Object.keys(cityCentres).find((name) => lower.includes(name.toLowerCase())) ?? profile.city
+      const nonveg = /\b(non[ -]?veg|non[ -]?vegetarian|nonveg)\b/.test(lower)
+      if (nonveg && (profile.diet === 'veg' || profile.diet === 'jain' || profile.diet === 'eggetarian')) {
+        reply = 'Your saved diet excludes non-vegetarian dishes. Update your food profile if you want non-vegetarian recommendations.'
+      } else {
+        const search = call('search_restaurants', { city, max_price: profile.budget, veg: nonveg ? false : undefined })
+        const restaurants = search.restaurants as { id: string; name: string }[]
+        const options: { dish: Dish; restaurant: string }[] = []
+        for (const restaurant of restaurants.slice(0, 4)) {
+          const menu = call('get_menu', { restaurant_id: restaurant.id })
+          for (const dish of menu.dishes as Dish[]) {
+            if ((!nonveg || dish.veg_type === 'nonveg') && dish.price + 34 <= profile.budget) {
+              options.push({ dish, restaurant: restaurant.name })
+            }
+          }
+        }
+        options.sort((a, b) => b.dish.rating - a.dish.rating || a.dish.price - b.dish.price)
+        const best = options[0]
+        reply = best ? `I recommend ${best.dish.name} from ${best.restaurant} in ${city}. It is rated ${best.dish.rating}/5 and costs ₹${best.dish.price} before fees.` :
+          `I could not find a matching dish in ${city} within your current preferences and budget.`
+      }
     } else if (/\b(order|checkout|check out)\b/.test(lower) && /\b(confirm|preview|review|place)\b/.test(lower) && store.state().cart.items.length && !foods.some((f) => lower.includes(f))) {
       const result = call('preview_order', {})
       const preview = result.preview as CartPreview
@@ -133,14 +156,17 @@ export function runGenie(message: string, catalogue: Catalogue, store: DemoStore
                 requestLower.includes(`allergic to ${name}`) || requestLower.includes(`${name} free`)
             })
           for (const allergen of prior?.excluded ?? []) if (!excluded.includes(allergen)) excluded.push(allergen as typeof excluded[number])
-          const veg = !!prior?.veg || /\b(veg|vegetarian|jain)\b/.test(requestLower) || profile.diet === 'veg' || profile.diet === 'jain'
+          const explicitNonveg = /\b(non[ -]?veg|non[ -]?vegetarian|nonveg)\b/.test(requestLower)
+          const veg = !!prior?.veg || /\b(veg|vegetarian|jain)\b/.test(requestLower.replace(/\bnon[ -]?(?:veg|vegetarian)\b/g, '')) || profile.diet === 'veg' || profile.diet === 'jain'
+          const city = Object.keys(cityCentres).find((name) => requestLower.includes(name.toLowerCase())) ?? profile.city
+          if (city !== profile.city) throw new Error(`Your delivery profile is set to ${profile.city}. Update it to ${city} before ordering there.`)
           const requestedQuantity = requestLower.match(/\b(?:order|for|give me)\s+(\d+|one|two|three|four|five)\b/)?.[1]
           const count = requestedQuantity ? Number(requestedQuantity) || numbers[requestedQuantity] : 1
           const requestedFoods = foods.filter((f) => new RegExp(`\\b${f}\\b`).test(requestLower
             .replace(/(?:allergic to|without|no)\s+\w+/g, '')))
           conversation.constraints = { maxTotal: budget, excluded, veg, jain: /\bjain\b/.test(requestLower),
             maxEta: eta, spicy: /\bspicy\b/.test(requestLower) && !swap }
-          const search = call('search_restaurants', { max_price: budget, max_eta: eta || undefined, veg, cuisine })
+          const search = call('search_restaurants', { city, max_price: budget, max_eta: eta || undefined, veg, cuisine })
           const restaurants = search.restaurants as { id: string }[]
           let candidates: Dish[] = []
           const relevant = restaurants.filter((r) => catalogue.dishes.some((d) =>
@@ -148,6 +174,7 @@ export function runGenie(message: string, catalogue: Catalogue, store: DemoStore
             (swap || requestedFoods.every((f) => d.name.toLowerCase().includes(f))) &&
             !dishRestriction(d, profile) && !d.allergens.some((a) => excluded.includes(a)) &&
             (!veg || d.veg_type === 'veg') && (!/\bjain\b/.test(requestLower) || d.jain_friendly) &&
+            (!explicitNonveg || d.veg_type === 'nonveg') &&
             (!/\bspicy\b/.test(requestLower) || swap || d.spice_level >= 4) &&
             (!eta || deliveryEta(d.prep_minutes, catalogue.restaurants.find((item) => item.id === r.id)!,
               cityCentres[profile.city] ?? cityCentres[catalogue.restaurants.find((item) => item.id === r.id)!.city]) <= eta) &&
@@ -162,6 +189,7 @@ export function runGenie(message: string, catalogue: Catalogue, store: DemoStore
           }).filter((d) => !dishRestriction(d, profile) &&
             (swap || requestedFoods.every((f) => d.name.toLowerCase().includes(f))) &&
             (!veg || d.veg_type === 'veg') && (!/\bjain\b/.test(requestLower) || d.jain_friendly) &&
+            (!explicitNonveg || d.veg_type === 'nonveg') &&
             !d.allergens.some((a) => excluded.includes(a)) &&
             (d.price * count + 34 <= budget || (!explicitBudget && d.price * count + 34 > 2000)) &&
             (!/\bspicy\b/.test(requestLower) || swap || d.spice_level >= 4) &&

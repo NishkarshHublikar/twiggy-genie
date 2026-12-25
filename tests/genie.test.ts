@@ -75,3 +75,16 @@ test('orders require a matching delivery city', () => {
     assert.equal(store.preview().preview.etaMinutes, 40)
   } finally { store.close() }
 })
+
+test('recommendations respect the requested city and saved diet without adding to cart', () => {
+  const catalogue = readCatalogue()
+  const store = new DemoStore(catalogue, ':memory:')
+  const tools = new CommerceTools(catalogue, store)
+  try {
+    const question = 'What is the best dish I can have non veg in Mumbai?'
+    assert.match(runGenie(question, catalogue, store, tools).text, /saved diet excludes/)
+    store.updateProfile({ ...defaultProfile(), city: 'Mumbai', diet: 'nonveg' })
+    assert.match(runGenie(question, catalogue, store, tools).text, /recommend .*Mumbai/)
+    assert.equal(store.state().cart.items.length, 0)
+  } finally { store.close() }
+})

@@ -4,9 +4,10 @@ import { previewCart, type Cart } from '../../../packages/shared/src/cart'
 import type { Catalogue, FoodProfile } from '../../../packages/shared/src/types'
 import { Icon } from './Icons'
 
-export function GeniePage({ conversation, cart, catalogue, profile, onRefresh, onCart }: {
+export function GeniePage({ conversation, cart, catalogue, profile, provider, onRefresh, onCart }: {
   conversation: Conversation; cart: Cart; catalogue: Catalogue | null; profile: FoodProfile
   onRefresh: () => Promise<unknown>; onCart: () => void
+  provider: 'rules' | 'openai'
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(conversation.messages)
   const [input, setInput] = useState('')
@@ -51,6 +52,7 @@ export function GeniePage({ conversation, cart, catalogue, profile, onRefresh, o
           const data = JSON.parse(event.slice(6)) as { type: string; text?: string; step?: ToolStep }
           if (data.type === 'tool' && data.step) steps.push(data.step)
           if (data.type === 'delta') reply += data.text ?? ''
+          if (data.type === 'error') throw new Error(data.text ?? 'Genie could not respond.')
           update()
         }
       }
@@ -64,7 +66,7 @@ export function GeniePage({ conversation, cart, catalogue, profile, onRefresh, o
   return <section className="genie-page">
     <div className="eyebrow section-label">FOOD ASSISTANT</div>
     <h1>Genie chat</h1>
-    <p className="profile-intro">Explore the menu, edit your cart and confirm a demo order.</p>
+    <p className="profile-intro">Explore the menu, edit your cart and confirm a demo order. {provider === 'openai' ? 'Model-backed mode' : 'Local rules mode'}</p>
     <div className="genie-layout">
       <div className="chat-box">
         <div className="chat-messages" aria-live="polite">

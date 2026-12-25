@@ -24,6 +24,7 @@ function App() {
   const [cart, setCart] = useState<Cart>(emptyCart)
   const [orders, setOrders] = useState<DemoOrder[]>([])
   const [conversation, setConversation] = useState<Conversation>({ messages: [] })
+  const [provider, setProvider] = useState<'rules' | 'openai'>('rules')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [city, setCity] = useState(profile.city)
@@ -62,7 +63,7 @@ function App() {
         state = await demoRequest<DemoState>('state')
       }
       if (!active) return
-      setCart(state.cart); setOrders(state.orders); setConversation(state.conversation)
+      setCart(state.cart); setOrders(state.orders); setConversation(state.conversation); setProvider(state.provider)
       setProfile({ ...state.profile, address: saved.address })
       setCity(state.profile.city)
     }).catch(() => { if (active) setNotice('Demo storage is unavailable. Please restart the API.') })
@@ -218,10 +219,10 @@ function App() {
           onQuantity={changeQuantity} onClear={clearCart} onPlace={placeDemoOrder} onCancel={cancelOrder}
           onProfile={() => setPage('profile')}/> :
           <p className="empty">{error || 'Loading catalogue…'}</p> :
-        page === 'genie' ? <GeniePage conversation={conversation} cart={cart} catalogue={catalogue} profile={profile}
+        page === 'genie' ? <GeniePage conversation={conversation} cart={cart} catalogue={catalogue} profile={profile} provider={provider}
           onRefresh={refreshDemo} onCart={() => setPage('cart')}/> : <BuildLog/>}
     </main>
-    <footer className="site-footer"><span>Twiggy Genie</span><span>Genie · Day 03</span></footer>
+    <footer className="site-footer"><span>Twiggy Genie</span><span>Genie · Day 04</span></footer>
     {selected && <div className="overlay" onMouseDown={() => setSelected(null)}>
       <section className="menu-panel" role="dialog" aria-modal="true" aria-labelledby="menu-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="panel-top"><span className="eyebrow">RESTAURANT MENU</span>
@@ -248,7 +249,7 @@ function BuildLog() {
     ['01', 'Setup and catalogue', 'Dataset imported, typed catalogue and restaurant menus available.', 'Complete'],
     ['02', 'Profiles and commerce foundation', 'Browser preferences, search, ETA and status simulation added. Account integration remains pending.', 'Foundation complete'],
     ['03', 'Commerce, local MCP and Genie', 'Persistent demo commerce, local tools, streaming conversation, live cart and initial evals.', 'Demo complete'],
-    ['04', 'Remaining integration', 'Complete the outstanding account, remote MCP and agent work before release verification.', 'Planned'],
+    ['04', 'Model-backed Genie', 'Optional model integration through MCP and improved local recommendations. Live model and remote integration checks remain pending.', 'Implemented'],
     ['05', 'Verification and release', 'Review eval results and finish the remaining integration and deployment.', 'Planned'],
   ] as const
   return <section className="log-page">

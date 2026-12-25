@@ -66,3 +66,16 @@ The earlier pushed commit labels included Day 04 in error. Both commits belong t
 ### Remaining
 
 Orders and carts are local demos. Account integration, persistent server-side orders, the MCP interface and the evaluation token contract remain pending.
+
+## Day 04 · Model-backed Genie
+
+- Added an optional OpenAI Responses integration with streamed text and tool calls.
+- Connected model-backed Genie to the shared MCP server through an in-memory client.
+- Kept explicit order confirmation in the application flow.
+- Improved non-veg recommendations and city handling in the local rules fallback.
+- Tested the model workflow using simulated model streams. A live API request remains unverified.
+- All 24 tests and the production build passed. The local rules eval remains at 34/40.
+
+### Remaining for release
+
+Accounts, per-user persistence, the evaluation token endpoint, remote Streamable HTTP MCP, live model verification and deployment remain pending.
