@@ -17,7 +17,7 @@ When a cart’s restaurant and delivery profile are in different cities, the car
 
 The local MCP server registers eight typed tools using the MCP TypeScript SDK. Model-backed Genie connects to that server through an in-memory MCP client. The local rules fallback calls the shared commerce operations directly. The API streams replies and tool activity as server-sent events.
 
-The optional OpenAI Responses integration handles tool-call rounds and streams text. Order placement follows an explicit user confirmation. Model integration tests use a simulated stream.
+The optional Gemini function-calling integration handles tool-call rounds and streams text. Order placement follows an explicit user confirmation. Model integration tests use a simulated stream.
 
 ## Remaining components
 

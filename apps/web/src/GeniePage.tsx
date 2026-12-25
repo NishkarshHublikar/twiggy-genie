@@ -7,7 +7,7 @@ import { Icon } from './Icons'
 export function GeniePage({ conversation, cart, catalogue, profile, provider, onRefresh, onCart }: {
   conversation: Conversation; cart: Cart; catalogue: Catalogue | null; profile: FoodProfile
   onRefresh: () => Promise<unknown>; onCart: () => void
-  provider: 'rules' | 'openai'
+  provider: 'rules' | 'gemini'
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(conversation.messages)
   const [input, setInput] = useState('')
@@ -66,7 +66,7 @@ export function GeniePage({ conversation, cart, catalogue, profile, provider, on
   return <section className="genie-page">
     <div className="eyebrow section-label">FOOD ASSISTANT</div>
     <h1>Genie chat</h1>
-    <p className="profile-intro">Explore the menu, edit your cart and confirm a demo order. {provider === 'openai' ? 'Model-backed mode' : 'Local rules mode'}</p>
+    <p className="profile-intro">Explore the menu, edit your cart and confirm a demo order. {provider === 'gemini' ? 'Model-backed mode' : 'Local rules mode'}</p>
     <div className="genie-layout">
       <div className="chat-box">
         <div className="chat-messages" aria-live="polite">

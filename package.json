@@ -10,13 +10,13 @@
     "mcp:local": "node apps/api/src/mcp-stdio.ts",
     "eval": "node scripts/evaluate.ts",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts",
-    "test": "node --test tests/catalogue.test.ts tests/api.test.ts tests/profile.test.ts tests/commerce.test.ts tests/cart.test.ts tests/genie.test.ts tests/mcp.test.ts tests/persistence.test.ts tests/model-genie.test.ts",
+    "test": "node --test tests/catalogue.test.ts tests/api.test.ts tests/profile.test.ts tests/commerce.test.ts tests/cart.test.ts tests/genie.test.ts tests/mcp.test.ts tests/persistence.test.ts tests/model-genie.test.ts tests/gemini-stream.test.ts",
     "preview": "vite preview --config apps/web/vite.config.ts"
   },
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
-    "openai": "^7.82.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zod": "^4.6.7"

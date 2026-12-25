@@ -1,4 +1,4 @@
-import OpenAI from 'openai'
+import { GoogleGenAI, type Content, type Part } from '@google/genai'
 import * as z from 'zod/v4'
 import type { Conversation, ChatMessage, ToolStep } from '../../../packages/shared/src/chat.ts'
 import type { CartPreview } from '../../../packages/shared/src/cart.ts'
@@ -23,7 +23,7 @@ const modelTools = toolNames.filter((name) => name !== 'place_order')
 const definitions = modelTools.map((name) => {
   const schema = z.toJSONSchema(toolInputs[name], { target: 'draft-7' })
   const { $schema: _schema, ...parameters } = schema
-  return { type: 'function' as const, name, description: descriptions[name], parameters, strict: false }
+  return { name, description: descriptions[name], parametersJsonSchema: parameters }
 })
 
 export type ModelEvent =
@@ -39,23 +39,66 @@ export interface ModelInput {
 export type ModelStream = (input: ModelInput) => AsyncIterable<ModelEvent>
 export type GenieEvent = { type: 'delta'; text: string } | { type: 'tool'; step: ToolStep } | { type: 'done'; message: ChatMessage }
 
-export function openAIStream(): ModelStream {
-  const model = process.env.OPENAI_MODEL
-  if (!process.env.OPENAI_API_KEY || !model) throw new Error('Configure OPENAI_API_KEY and OPENAI_MODEL to use model-backed Genie.')
-  const client = new OpenAI()
+export function geminiStream(): ModelStream {
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) throw new Error('Configure GEMINI_API_KEY to use Gemini-backed Genie.')
+  const client = new GoogleGenAI({ apiKey })
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+  return createGeminiStream((params) => client.models.generateContentStream(params), model)
+}
+
+type GeminiGenerate = (params: {
+  model: string; contents: Content[];
+  config: { systemInstruction: string; tools: { functionDeclarations: typeof definitions }[] }
+}) => Promise<AsyncIterable<{ candidates?: { content?: Content; finishReason?: string }[] }>>
+
+export function createGeminiStream(generate: GeminiGenerate, model: string): ModelStream {
+  // Each stream belongs to one chat request. Keep the model's original parts,
+  // including thought signatures, for subsequent function-response turns.
+  const history = new Map<string, { contents: Content[]; calls: Map<string, { name: string; id?: string }> }>()
+  let round = 0
   return async function* ({ instructions, input, previousId }) {
-    const stream = await client.responses.create({
-      model, instructions, input, tools: definitions, stream: true,
-      ...(previousId ? { previous_response_id: previousId } : {}),
-    })
-    for await (const event of stream) {
-      if (event.type === 'response.output_text.delta') yield { type: 'delta', text: event.delta }
-      if (event.type === 'response.output_item.done' && event.item.type === 'function_call') {
-        yield { type: 'call', name: event.item.name, arguments: event.item.arguments, callId: event.item.call_id }
-      }
-      if (event.type === 'response.completed') yield { type: 'complete', id: event.response.id }
-      if (event.type === 'response.failed' || event.type === 'response.incomplete') throw new Error('The model response did not complete.')
+    let contents: Content[]
+    if (previousId) {
+      const prior = history.get(previousId)
+      if (!prior) throw new Error('Gemini conversation state is unavailable.')
+      const parts: Part[] = input.map((item) => {
+        if (!('call_id' in item)) throw new Error('Expected a function response.')
+        const call = prior.calls.get(item.call_id)
+        if (!call) throw new Error('Unknown Gemini function call.')
+        return { functionResponse: { name: call.name, ...(call.id ? { id: call.id } : {}), response: JSON.parse(item.output) } }
+      })
+      contents = [...prior.contents, { role: 'user', parts }]
+    } else {
+      contents = input.map((item) => {
+        if (!('role' in item)) throw new Error('Expected a chat message.')
+        return { role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.content }] }
+      })
     }
+    const stream = await generate({
+      model, contents, config: { systemInstruction: instructions, tools: [{ functionDeclarations: definitions }] },
+    })
+    const parts: Part[] = []
+    const calls = new Map<string, { name: string; id?: string }>()
+    const responseId = 'gemini-' + (++round)
+    for await (const chunk of stream) {
+      const candidate = chunk.candidates?.[0]
+      for (const part of candidate?.content?.parts ?? []) {
+        parts.push(part)
+        if (part.text && !part.thought) yield { type: 'delta', text: part.text }
+        if (part.functionCall?.name) {
+          const callId = responseId + '-' + calls.size
+          calls.set(callId, { name: part.functionCall.name, id: part.functionCall.id })
+          yield { type: 'call', name: part.functionCall.name, arguments: JSON.stringify(part.functionCall.args ?? {}), callId }
+        }
+      }
+      if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
+        throw new Error('The Gemini response did not complete.')
+      }
+    }
+    if (!parts.length) throw new Error('Gemini returned no content.')
+    history.set(responseId, { contents: [...contents, { role: 'model', parts }], calls })
+    yield { type: 'complete', id: responseId }
   }
 }
 

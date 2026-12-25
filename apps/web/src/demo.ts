@@ -8,7 +8,7 @@ export interface DemoState {
   version: number
   orders: DemoOrder[]
   conversation: Conversation
-  provider: 'rules' | 'openai'
+  provider: 'rules' | 'gemini'
 }
 
 export async function demoRequest<T>(path: string, body?: unknown): Promise<T> {

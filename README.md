@@ -42,15 +42,21 @@ The local server exposes search_restaurants, get_menu, add_to_cart, view_cart, p
 
 ## Model-backed Genie
 
-The default is local rules mode. To run the OpenAI model integration, set these environment variables for the API process before starting it
+The default is local rules mode. For Gemini-backed Genie, create an API key in [Google AI Studio](https://aistudio.google.com/api-keys), then create a local `.env` file in the repository root with
 
-- `GENIE_PROVIDER=openai`
-- `OPENAI_MODEL` to a model available to your API project
-- `OPENAI_API_KEY` to your API key
+```dotenv
+GENIE_PROVIDER=gemini
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
 
-Model mode sends chat messages, food preferences and relevant tool results to OpenAI. API usage may incur charges. Genie connects to the same MCP tools through an in-memory MCP client and streams the model response. Without model mode, Genie uses the local rules engine.
+Start with `npm run dev`. Existing environment variables take precedence over the file. The example key is a placeholder. The default model is `gemini-3.5-flash-lite` and can be changed to a model available to your project.
 
-The model integration has automated tests with a simulated model stream. A live OpenAI request has not been verified in this workspace.
+Google lists free input and output for this model on its limited free tier. Availability and quotas depend on the project and region. Paid-tier usage can incur charges. Check [Google pricing](https://ai.google.dev/gemini-api/docs/pricing) before enabling billing. Free-tier content may be used to improve Google products, so avoid sensitive data.
+
+Model mode sends chat messages, food preferences and relevant tool results to Google. Genie uses the same local MCP tools through an in-memory client and streams responses. The local rules mode remains available by setting `GENIE_PROVIDER=rules`.
+
+Automated tests use simulated model streams. A live Gemini request requires your key and has not been verified in this workspace.
 
 ## Evaluation
 

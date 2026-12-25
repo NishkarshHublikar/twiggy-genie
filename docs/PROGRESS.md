@@ -69,12 +69,18 @@ Orders and carts are local demos. Account integration, persistent server-side or
 
 ## Day 04 Â· Model-backed Genie
 
-- Added an optional OpenAI Responses integration with streamed text and tool calls.
+- Added an optional model integration with streamed text and tool calls.
 - Connected model-backed Genie to the shared MCP server through an in-memory client.
 - Kept explicit order confirmation in the application flow.
 - Improved non-veg recommendations and city handling in the local rules fallback.
 - Tested the model workflow using simulated model streams. A live API request remains unverified.
 - All 24 tests and the production build passed. The local rules eval remains at 34/40.
+
+## Day 04 · Gemini provider
+
+- Replaced the optional OpenAI integration with Gemini function calling.
+- Added local environment-file support and documented free-tier limits and setup.
+- Added a simulated Gemini tool-response continuation test. Live verification requires a user-provided key.
 
 ### Remaining for release
 

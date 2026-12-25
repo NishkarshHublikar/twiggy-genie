@@ -24,7 +24,7 @@ function App() {
   const [cart, setCart] = useState<Cart>(emptyCart)
   const [orders, setOrders] = useState<DemoOrder[]>([])
   const [conversation, setConversation] = useState<Conversation>({ messages: [] })
-  const [provider, setProvider] = useState<'rules' | 'openai'>('rules')
+  const [provider, setProvider] = useState<'rules' | 'gemini'>('rules')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [city, setCity] = useState(profile.city)

@@ -8,7 +8,7 @@ import { readCatalogue } from './data.ts'
 import { DemoStore } from './store.ts'
 import { CommerceTools, toolNames, type ToolName } from './tools.ts'
 import { runGenie } from './genie.ts'
-import { openAIStream, runModelGenie } from './model-genie.ts'
+import { geminiStream, runModelGenie } from './model-genie.ts'
 import { connectCommerceMcp } from './mcp-client.ts'
 import type { Conversation } from '../../../packages/shared/src/chat.ts'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -34,7 +34,7 @@ export function createCatalogueServer(databasePath?: string) {
     }
     if (url.pathname === '/api/demo/state' && request.method === 'GET') {
       return send(200, { ...store.state(), orders: store.orders(), conversation: store.conversation<Conversation>({ messages: [] }),
-        provider: process.env.GENIE_PROVIDER === 'openai' ? 'openai' : 'rules' })
+        provider: process.env.GENIE_PROVIDER === 'gemini' ? 'gemini' : 'rules' })
     }
     if (url.pathname === '/api/demo/clear' && request.method === 'POST') return send(200, { cart: store.clearCart() })
     if (url.pathname === '/api/demo/profile' && request.method === 'POST') {
@@ -59,8 +59,8 @@ export function createCatalogueServer(databasePath?: string) {
         if (typeof input?.message !== 'string' || !input.message.trim() || input.message.length > 1000) {
           return send(400, { error: 'Enter a message of up to 1,000 characters.' })
         }
-        if (process.env.GENIE_PROVIDER === 'openai') {
-          const model = openAIStream()
+        if (process.env.GENIE_PROVIDER === 'gemini') {
+          const model = geminiStream()
           const mcp = await connectCommerceMcp(tools)
           response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' })
           try {
