@@ -8,7 +8,7 @@ The target is five working days. Day 05 is reserved primarily for verification a
 | 02 | Profile form, search, ETA and status simulation | Complete for the demo |
 | 03 | Commerce, local MCP, Genie and initial evals | Persistent shared demo complete |
 | 04 | Model-backed Genie and integration | Model integration and MCP client implemented with simulated-stream tests. Live Gemini cart lookup passed. Accounts, per-user persistence and remote MCP remain pending |
-| 05 | Verification and release | Recheck evals, deployment and the full brief |
+| 05 | Verification and release | Final checks and finishing commits after outstanding integration and hosting |
 
 ## Brief coverage
 

@@ -11,7 +11,8 @@
     "eval": "node scripts/evaluate.ts",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts",
     "test": "node --test tests/catalogue.test.ts tests/api.test.ts tests/profile.test.ts tests/commerce.test.ts tests/cart.test.ts tests/genie.test.ts tests/mcp.test.ts tests/persistence.test.ts tests/model-genie.test.ts tests/gemini-stream.test.ts",
-    "preview": "vite preview --config apps/web/vite.config.ts"
+    "preview": "vite preview --config apps/web/vite.config.ts",
+    "start": "node scripts/start.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
@@ -27,5 +28,8 @@
     "@types/react-dom": "^19.0.0",
     "typescript": "^5.7.0",
     "vite": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
   }
 }

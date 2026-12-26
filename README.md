@@ -19,6 +19,14 @@ npm run build
 npm run eval
 ```
 
+## Production build
+
+Run `npm run build` followed by `npm start`. The production process serves the built web app and API on `PORT` (default 3001). A `Procfile` is included for hosts that support a web process.
+
+Use Node.js 22.18 or newer. Set `TWIGGY_DEMO_DB` to a file on a persistent volume if the host provides one. Without persistent storage, demo data may disappear when the process restarts. Configure Gemini environment variables on the host if using model mode.
+
+The current app uses one shared demo workspace. A production multi-user release still requires the outstanding account and remote MCP integrations listed below. Use synthetic demo data only.
+
 ## Features
 
 - Browse 120 restaurants and 3,000 dishes across six cities.

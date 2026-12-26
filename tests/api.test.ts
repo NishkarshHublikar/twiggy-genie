@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createCatalogueServer } from '../apps/api/src/app.ts'
 
 test('catalogue API returns filtered restaurants and menus', async () => {
@@ -51,5 +54,27 @@ test('catalogue API returns filtered restaurants and menus', async () => {
   } finally {
     server.close()
     await once(server, 'close')
+  }
+})
+
+test('production web files and API share one server', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twiggy-web-'))
+  mkdirSync(join(root, 'assets'))
+  writeFileSync(join(root, 'index.html'), '<html>Genie</html>')
+  writeFileSync(join(root, 'assets', 'app.js'), 'console.log("Genie")')
+  const server = createCatalogueServer(':memory:', { webRoot: root })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  try {
+    assert.equal(await (await fetch(base)).text(), '<html>Genie</html>')
+    const asset = await fetch(base + '/assets/app.js')
+    assert.match(asset.headers.get('content-type') ?? '', /javascript/)
+    assert.equal(await asset.text(), 'console.log("Genie")')
+    assert.deepEqual(await (await fetch(base + '/api/health')).json(), { status: 'ok' })
+  } finally {
+    server.close()
+    await once(server, 'close')
+    rmSync(root, { recursive: true, force: true })
   }
 })

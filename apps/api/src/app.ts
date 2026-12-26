@@ -1,4 +1,6 @@
 import { createServer } from 'node:http'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { filterRestaurants } from '../../../packages/shared/src/catalogue.ts'
 import { searchCommerce } from '../../../packages/shared/src/commerce.ts'
 import { previewCart, type Cart } from '../../../packages/shared/src/cart.ts'
@@ -22,10 +24,21 @@ async function readBody(request: import('node:http').IncomingMessage): Promise<u
   return JSON.parse(body)
 }
 
-export function createCatalogueServer(databasePath?: string) {
+export function createCatalogueServer(databasePath?: string, options?: { webRoot?: string }) {
   const catalogue = readCatalogue()
   const store = new DemoStore(catalogue, databasePath)
   const tools = new CommerceTools(catalogue, store)
+  const webFiles = new Map<string, { body: Buffer; contentType: string }>()
+  if (options?.webRoot) {
+    const root = options.webRoot
+    webFiles.set('/', { body: readFileSync(join(root, 'index.html')), contentType: 'text/html; charset=utf-8' })
+    const types: Record<string, string> = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
+      svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', woff2: 'font/woff2' }
+    for (const name of readdirSync(join(root, 'assets'))) {
+      const contentType = types[name.split('.').at(-1) ?? '']
+      if (contentType) webFiles.set('/assets/' + name, { body: readFileSync(join(root, 'assets', name)), contentType })
+    }
+  }
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
     const send = (status: number, body: unknown) => {
@@ -141,6 +154,11 @@ export function createCatalogueServer(databasePath?: string) {
       const restaurant = catalogue.restaurants.find((r) => r.id === menu[1])
       if (!restaurant) return send(404, { error: 'Restaurant not found' })
       return send(200, catalogue.dishes.filter((d) => d.restaurant_id === restaurant.id))
+    }
+    const webFile = webFiles.get(url.pathname)
+    if (webFile) {
+      response.writeHead(200, { 'Content-Type': webFile.contentType })
+      return response.end(webFile.body)
     }
     return send(404, { error: 'Not found' })
   })

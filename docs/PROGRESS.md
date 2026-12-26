@@ -88,6 +88,13 @@ Orders and carts are local demos. Account integration, persistent server-side or
 - Added regression tests for rejected previews and follow-up edits.
 - Verified a live Gemini cart lookup using an in-memory demo store.
 
+## Day 04 - Production packaging
+
+- Added a production entry point serving the built frontend and API together.
+- Added a Procfile, Node version requirement and hosting notes.
+- Verified the production page, JavaScript asset and API health endpoint locally.
+- Added a production web and API integration test.
+
 ### Remaining for release
 
 Accounts, per-user persistence, the evaluation token endpoint, remote Streamable HTTP MCP, broader live model verification and deployment remain pending.
