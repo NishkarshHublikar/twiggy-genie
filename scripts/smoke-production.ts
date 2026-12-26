@@ -26,7 +26,12 @@ try {
   const html = await page.text()
   const asset = html.match(/src="(\/assets\/[^"]+)"/)?.[1]
   assert.ok(asset, 'Built JavaScript asset is present')
-  assert.equal((await fetch(base + asset)).status, 200)
+  const assetRes = await fetch(base + asset)
+  assert.equal(assetRes.status, 200)
+  assert.match(assetRes.headers.get('cache-control') ?? '', /immutable/)
+  const spaFallback = await fetch(base + '/login')
+  assert.equal(spaFallback.status, 200)
+  assert.match(spaFallback.headers.get('content-type') ?? '', /text\/html/)
   assert.deepEqual(await (await fetch(base + '/api/health')).json(), { status: 'ok' })
 
   // Auth & isolated profile check

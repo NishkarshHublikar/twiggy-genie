@@ -36,7 +36,7 @@ function App() {
   const [maxEta, setMaxEta] = useState('')
   const [vegOnly, setVegOnly] = useState(false)
   const [selected, setSelected] = useState<Restaurant | null>(null)
-  const [page, setPage] = useState<'catalogue' | 'profile' | 'cart' | 'genie' | 'log'>('catalogue')
+  const [page, setPage] = useState<'landing' | 'login' | 'signup' | 'catalogue' | 'profile' | 'cart' | 'genie' | 'log'>('landing')
   const [limit, setLimit] = useState(9)
 
   useEffect(() => {
@@ -59,6 +59,7 @@ function App() {
 
   async function refreshAfterAuth() {
     const state = await refreshDemo()
+    setPage(state.user ? 'catalogue' : 'landing')
     let saved = readSavedProfile(null)
     try { saved = readSavedProfile(localStorage.getItem('twiggy-food-profile')) } catch { /* Browser storage may be unavailable. */ }
     setProfile({ ...state.profile, address: state.user ? state.profile.address : saved.address })
@@ -78,6 +79,7 @@ function App() {
       if (!active) return
       setCart(state.cart); setOrders(state.orders); setConversation(state.conversation); setProvider(state.provider)
       setUser(state.user ?? null); setMcpUrl(state.mcpUrl)
+      if (state.user) setPage((current) => current === 'landing' ? 'catalogue' : current)
       setProfile({ ...state.profile, address: state.user ? state.profile.address : saved.address })
       setCity(state.profile.city)
     }).catch(() => { if (active) setNotice('Demo storage is unavailable. Please restart the API.') })
@@ -154,10 +156,11 @@ function App() {
   return <>
     <header className="site-header">
       <div className="header-inner">
-        <button className="brand" onClick={() => setPage('catalogue')} aria-label="Twiggy Genie home">
+        <button className="brand" onClick={() => setPage(user ? 'catalogue' : 'landing')} aria-label="Twiggy Genie home">
           <span className="brand-mark"><BrandMark /></span>
           <span>Twiggy <strong>Genie</strong><small>FOOD DISCOVERY</small></span>
         </button>
+        {user && page !== 'landing' ? <>
         <nav className="nav" aria-label="Main navigation">
           <button className={page === 'catalogue' ? 'active' : ''} onClick={() => setPage('catalogue')}><Icon name="grid" size={16}/> Catalogue</button>
           <button className={page === 'profile' ? 'active' : ''} onClick={() => setPage('profile')}><Icon name="user" size={16}/> {user ? user.name.split(' ')[0] : 'Profile'}</button>
@@ -174,11 +177,25 @@ function App() {
           </select>
           <Icon name="chevron" size={15}/>
         </label>
+        </> : <nav className="public-nav" aria-label="Account navigation">
+          <button className="public-login" onClick={() => setPage('login')}>Log in</button>
+          <button className="primary-button" onClick={() => setPage('signup')}>Sign up <Icon name="arrow" size={16}/></button>
+        </nav>}
       </div>
     </header>
     <main className="shell">
       {notice && <div className="notice" role="status">{notice}<button className="text-button" onClick={() => setNotice('')}>Dismiss</button></div>}
-      {page === 'catalogue' ? <>
+      {page === 'landing' ? <Landing onSignup={() => setPage('signup')} onLogin={() => setPage('login')}/> :
+        page === 'login' || page === 'signup' ? <div className="account-layout">
+          <div className="account-story">
+            <div className="eyebrow hero-label"><span className="label-line"/> TWIGGY GENIE</div>
+            <h1>A good meal<br/><em>starts here.</em></h1>
+            <p>Keep your food preferences, orders and Genie conversations together.</p>
+            <button className="story-back" onClick={() => setPage('landing')}>← Back to home</button>
+          </div>
+          <ProfilePage key={page} accountOnly initialAuthMode={page === 'signup' ? 'signup' : 'login'}
+            profile={profile} user={user} mcpUrl={mcpUrl} onSave={saveProfile} onAuthChange={refreshAfterAuth}/>
+        </div> : page === 'catalogue' ? <>
         <section className="hero">
           <div className="hero-copy">
             <div className="eyebrow hero-label"><span className="label-line"/> THE TWIGGY CATALOGUE</div>
@@ -256,6 +273,32 @@ function App() {
       </section>
     </div>}
   </>
+}
+
+function Landing({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => void }) {
+  return <div className="landing-page">
+    <section className="landing-hero">
+      <div className="landing-copy">
+        <div className="eyebrow hero-label"><span className="label-line"/> FOOD DISCOVERY · INDIA</div>
+        <h1>Find your next<br/><em>good meal.</em></h1>
+        <p>Explore local restaurant menus and let Genie help you find a meal that fits your taste, budget and preferences.</p>
+        <div className="landing-actions">
+          <button className="landing-primary" onClick={onSignup}>Get started <Icon name="arrow" size={17}/></button>
+          <button className="landing-secondary" onClick={onLogin}>Log in</button>
+        </div>
+      </div>
+      <div className="landing-art"><PlateIllustration/><span>FIG. 01 &nbsp; / &nbsp; THE RICE PLATE</span></div>
+    </section>
+    <section className="landing-features" aria-label="What you can do">
+      {[
+        ['01', 'Explore the catalogue', 'Browse restaurants and dishes across six Indian cities.'],
+        ['02', 'Meet Genie', 'Describe your meal and get help finding a match.'],
+        ['03', 'Review your order', 'Check your cart, total and estimated delivery before ordering.'],
+      ].map(([number, title, description]) => <article key={number}>
+        <span className="eyebrow">{number} /</span><h2>{title}</h2><p>{description}</p>
+      </article>)}
+    </section>
+  </div>
 }
 
 function BuildLog() {

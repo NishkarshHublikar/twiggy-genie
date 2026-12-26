@@ -437,8 +437,14 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
     }
     const webFile = webFiles.get(url.pathname)
     if (webFile) {
-      response.writeHead(200, { 'Content-Type': webFile.contentType })
+      const cacheControl = url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'
+      response.writeHead(200, { 'Content-Type': webFile.contentType, 'Cache-Control': cacheControl })
       return response.end(webFile.body)
+    }
+    const indexFile = webFiles.get('/')
+    if (indexFile && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/mcp') && !url.pathname.includes('.')) {
+      response.writeHead(200, { 'Content-Type': indexFile.contentType, 'Cache-Control': 'no-cache' })
+      return response.end(indexFile.body)
     }
     return send(404, { error: 'Not found' })
   })

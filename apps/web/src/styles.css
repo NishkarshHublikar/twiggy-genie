@@ -218,3 +218,41 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .mcp-token-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .token-result { margin-top: 0.75rem; padding: 0.75rem; border-radius: 10px; background: rgba(0, 0, 0, 0.04); display: grid; gap: 0.4rem; }
 .token-result code { word-break: break-all; font-size: 0.85rem; }
+
+/* Public welcome and account screens */
+.public-nav, .landing-actions { display: flex; align-items: center; gap: 12px; }
+.public-login, .landing-secondary { background: transparent; font-weight: 600; padding: 11px 15px; border-radius: 7px; }
+.landing-page { padding: 8px 0 24px; }
+.landing-hero { display: grid; grid-template-columns: 1.05fr .95fr; min-height: 420px; border-radius: 14px; overflow: hidden; background: #244a36; color: #f6edcf; }
+.landing-copy { padding: clamp(28px, 5vw, 68px); align-self: center; }
+.landing-copy h1, .account-story h1 { font: 400 clamp(46px, 6vw, 82px)/.98 var(--serif); letter-spacing: -.055em; margin: 20px 0; }
+.landing-copy h1 em, .account-story h1 em { color: #e5d297; font-weight: 400; }
+.landing-copy p, .account-story p { max-width: 450px; color: #e1e3cd; line-height: 1.6; font-size: 16px; }
+.landing-actions { margin-top: 26px; }
+.landing-primary { display: inline-flex; align-items: center; gap: 10px; background: #f1e2ad; color: #244a36; border-radius: 7px; padding: 13px 19px; font-weight: 700; }
+.landing-secondary { color: #f6edcf; border: 1px solid #8a9e7e; }
+.landing-art { position: relative; display: grid; place-items: center; background: radial-gradient(ellipse at center, #41664b, #244a36 70%); padding: 24px; }
+.landing-art svg { width: min(100%, 440px); max-height: 370px; }
+.landing-art span { position: absolute; right: 20px; bottom: 16px; color: #d8d5a8; font-size: 9px; letter-spacing: 2px; }
+.landing-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 22px; }
+.landing-features article { border: 1px solid var(--line); border-radius: 10px; background: #fffdf7; padding: 22px; }
+.landing-features .eyebrow { color: #68764e; }
+.landing-features h2 { font: 400 26px var(--serif); margin: 8px 0; }
+.landing-features p { color: var(--muted); line-height: 1.5; margin: 0; font-size: 14px; }
+.account-layout { display: grid; grid-template-columns: 1fr 1fr; max-width: 940px; margin: 30px auto; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fffdf7; }
+.account-story { background: #244a36; color: #f6edcf; padding: clamp(24px, 4vw, 46px); display: flex; flex-direction: column; justify-content: center; }
+.account-story h1 { font-size: clamp(38px, 4vw, 60px); }
+.story-back { align-self: start; background: transparent; color: #f1e2ad; padding: 10px 0; margin-top: 20px; }
+.account-screen { padding: 30px; min-width: 0; }
+.account-screen .account-card { border: 0; margin: 0; padding: 0; background: transparent; }
+.account-screen .account-header { flex-wrap: wrap; }
+.account-screen .profile-fields { grid-template-columns: 1fr; }
+@media (max-width: 760px) {
+  .landing-hero, .account-layout { grid-template-columns: 1fr; }
+  .landing-art { min-height: 180px; max-height: 260px; }
+  .landing-art svg { max-height: 220px; }
+  .landing-features { grid-template-columns: 1fr; }
+  .account-story { padding: 22px; }
+  .account-story h1 { margin: 8px 0; }
+  .story-back { margin-top: 0; }
+}

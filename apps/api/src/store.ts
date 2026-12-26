@@ -39,7 +39,9 @@ export class DemoStore implements CommerceStore {
     this.catalogue = catalogue
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
     this.db = new DatabaseSync(path)
+    if (path !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL;')
     this.db.exec(`
+      PRAGMA busy_timeout = 5000;
       PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,

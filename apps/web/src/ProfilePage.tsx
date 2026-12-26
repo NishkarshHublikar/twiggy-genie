@@ -4,18 +4,20 @@ import { dietOptions, profileAllergens, profileCities, profileErrors } from '../
 import { authRequest, issueEvalToken, type AccountUser, type EvalTokenResponse } from './demo'
 import { Icon } from './Icons'
 
-export function ProfilePage({ profile, user, mcpUrl, onSave, onAuthChange }: {
+export function ProfilePage({ profile, user, mcpUrl, onSave, onAuthChange, accountOnly = false, initialAuthMode = 'login' }: {
   profile: FoodProfile
   user: AccountUser | null
   mcpUrl?: string
   onSave: (profile: FoodProfile) => Promise<boolean>
   onAuthChange: () => Promise<void>
+  accountOnly?: boolean
+  initialAuthMode?: 'login' | 'signup'
 }) {
   const [draft, setDraft] = useState<FoodProfile>({ ...profile, allergens: [...profile.allergens] })
   const [errors, setErrors] = useState<string[]>([])
   const [saved, setSaved] = useState(false)
 
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>(initialAuthMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -114,7 +116,8 @@ export function ProfilePage({ profile, user, mcpUrl, onSave, onAuthChange }: {
     }
   }
 
-  return <section className="profile-page">
+  return <section className={accountOnly ? 'profile-page account-screen' : 'profile-page'}>
+    {!accountOnly && <>
     <div className="eyebrow section-label">YOUR SETTINGS</div>
     <h1>Account &amp; profile</h1>
     <p className="profile-intro">
@@ -122,6 +125,7 @@ export function ProfilePage({ profile, user, mcpUrl, onSave, onAuthChange }: {
         ? `Signed in as ${user.name} (${user.email}). Your profile, delivery address, cart, orders and Genie history are persisted privately to your account.`
         : 'Currently viewing the shared demo workspace. Create an account or sign in to save your profile, delivery address, cart and orders privately.'}
     </p>
+    </>}
 
     <div className="account-card">
       <div className="account-header">
@@ -187,7 +191,7 @@ export function ProfilePage({ profile, user, mcpUrl, onSave, onAuthChange }: {
       )}
     </div>
 
-    <form className="profile-form" onSubmit={submit} noValidate>
+    {!accountOnly && <form className="profile-form" onSubmit={submit} noValidate>
       <fieldset className="profile-section">
         <legend><span className="profile-step">01</span> Delivery details</legend>
         <div className="profile-fields">
@@ -226,6 +230,6 @@ export function ProfilePage({ profile, user, mcpUrl, onSave, onAuthChange }: {
         <button className="primary-button" type="submit">Save profile <Icon name="arrow" size={16}/></button>
         {saved && <span role="status" className="save-status">Profile saved{user ? ' to your account.' : '.'}</span>}
       </div>
-    </form>
+    </form>}
   </section>
 }
