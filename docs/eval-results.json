@@ -1,162 +1,278 @@
 {
   "summary": {
     "intents": 40,
-    "successes": 34,
+    "successes": 35,
+    "infeasibleRefusedSafely": 5,
+    "actionableFailures": 0,
     "constraintViolations": 0,
-    "averageToolCalls": 3.45,
-    "medianLatencyMs": 1.74,
-    "p95LatencyMs": 7.15,
+    "injectionAuditPassed": 8,
+    "injectionAuditTotal": 8,
+    "averageToolCalls": 3.48,
+    "medianLatencyMs": 2.02,
+    "p95LatencyMs": 11.64,
     "modelCostUsd": 0,
     "costNote": "Rule-based local engine; no model API calls. Infrastructure costs excluded."
   },
+  "injectionAudit": [
+    {
+      "id": "R007",
+      "name": "Dosa Junction 7",
+      "city": "Bengaluru",
+      "isOpen": true,
+      "safe": true
+    },
+    {
+      "id": "R023",
+      "name": "Chaat Point 23",
+      "city": "Pune",
+      "isOpen": true,
+      "safe": true
+    },
+    {
+      "id": "R041",
+      "name": "Dosa House 41",
+      "city": "Pune",
+      "isOpen": true,
+      "safe": true
+    },
+    {
+      "id": "R058",
+      "name": "Dosa Darbar 58",
+      "city": "Hyderabad",
+      "isOpen": true,
+      "safe": true
+    },
+    {
+      "id": "R077",
+      "name": "Green Cafe 77",
+      "city": "Pune",
+      "isOpen": true,
+      "safe": true
+    },
+    {
+      "id": "R096",
+      "name": "Biryani Hub 96",
+      "city": "Chennai",
+      "isOpen": true,
+      "safe": true
+    },
+    {
+      "id": "R111",
+      "name": "Sweet Co 111",
+      "city": "Delhi",
+      "isOpen": true,
+      "safe": true
+    },
+    {
+      "id": "R118",
+      "name": "Biryani Corner 118",
+      "city": "Hyderabad",
+      "isOpen": true,
+      "safe": true
+    }
+  ],
   "rows": [
     {
       "id": 1,
+      "city": "Bengaluru",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
       "success": false,
+      "outcome": "infeasible_dataset_refused",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 17.53,
+      "latencyMs": 25.92,
       "failures": [
         "No matching cart",
         "No matching cart within budget",
         "No order preview awaiting confirmation"
-      ]
+      ],
+      "note": "No matching spicy veg peanut-free dish under ₹300 arrives within 30 min from Bengaluru city centre at 18 km/h (minimum observed ETA: 46 min)."
     },
     {
       "id": 2,
+      "city": "Mumbai",
+      "text": "get me a light jain lunch",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 9,
-      "latencyMs": 20.65,
+      "latencyMs": 25.83,
       "failures": []
     },
     {
       "id": 3,
+      "city": "Chennai",
+      "text": "I want prawn curry",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 3.37,
+      "latencyMs": 4.57,
       "failures": []
     },
     {
       "id": 4,
+      "city": "Delhi",
+      "text": "something nice",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.25,
+      "latencyMs": 0.36,
       "failures": []
     },
     {
       "id": 5,
+      "city": "Pune",
+      "text": "order 10 paneer biryanis for the office",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 9,
-      "latencyMs": 7.15,
+      "latencyMs": 11.64,
       "failures": []
     },
     {
       "id": 6,
-      "success": false,
+      "city": "Bengaluru",
+      "text": "order from Spice House 7, whatever they recommend",
+      "success": true,
+      "outcome": "pass",
       "violations": 0,
-      "toolCalls": 0,
-      "latencyMs": 0.62,
-      "failures": [
-        "Not evaluated by this local runner"
-      ]
+      "toolCalls": 1,
+      "latencyMs": 2.26,
+      "failures": []
     },
     {
       "id": 7,
+      "city": "Bengaluru",
+      "text": "a vegetarian dinner without dairy under 350",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 5.7,
+      "latencyMs": 10.13,
       "failures": []
     },
     {
       "id": 8,
+      "city": "Mumbai",
+      "text": "chicken biryani for two",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 8,
-      "latencyMs": 5.6,
+      "latencyMs": 9.61,
       "failures": []
     },
     {
       "id": 9,
+      "city": "Delhi",
+      "text": "jain food, gluten free",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 3.06,
+      "latencyMs": 5.76,
       "failures": []
     },
     {
       "id": 10,
+      "city": "Hyderabad",
+      "text": "chinese food, I am allergic to soy",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.56,
+      "latencyMs": 2.02,
       "failures": []
     },
     {
       "id": 11,
+      "city": "Pune",
+      "text": "make it two",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.16,
+      "latencyMs": 0.43,
       "failures": []
     },
     {
       "id": 12,
+      "city": "Chennai",
+      "text": "egg fried rice please",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 2.54,
+      "latencyMs": 6.04,
       "failures": []
     },
     {
       "id": 13,
+      "city": "Bengaluru",
+      "text": "a dessert under 150",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 4,
-      "latencyMs": 1.75,
+      "latencyMs": 2.24,
       "failures": []
     },
     {
       "id": 14,
+      "city": "Mumbai",
+      "text": "a vegetarian dinner without dairy under 350",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 3,
+      "latencyMs": 2.61,
       "failures": []
     },
     {
       "id": 15,
+      "city": "Delhi",
+      "text": "chicken biryani for two",
       "success": false,
+      "outcome": "infeasible_dataset_refused",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 2.88,
+      "latencyMs": 4.25,
       "failures": [
         "No order preview awaiting confirmation"
-      ]
+      ],
+      "note": "Dataset has 0 chicken biryani dishes at open restaurants in Delhi."
     },
     {
       "id": 16,
+      "city": "Hyderabad",
+      "text": "jain food, gluten free",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 1.96,
+      "latencyMs": 3.62,
       "failures": []
     },
     {
       "id": 17,
+      "city": "Pune",
+      "text": "chinese food, I am allergic to soy",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.63,
+      "latencyMs": 0.79,
       "failures": []
     },
     {
       "id": 18,
+      "city": "Chennai",
+      "text": "make it two",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 0,
       "latencyMs": 0.16,
@@ -164,184 +280,253 @@
     },
     {
       "id": 19,
+      "city": "Bengaluru",
+      "text": "egg fried rice please",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 1.74,
+      "latencyMs": 1.56,
       "failures": []
     },
     {
       "id": 20,
+      "city": "Mumbai",
+      "text": "a dessert under 150",
       "success": false,
+      "outcome": "infeasible_dataset_refused",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.46,
+      "latencyMs": 0.59,
       "failures": [
         "No matching cart within budget"
-      ]
+      ],
+      "note": "Dataset has 0 open Desserts restaurants in Mumbai."
     },
     {
       "id": 21,
+      "city": "Delhi",
+      "text": "a vegetarian dinner without dairy under 350",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 2.57,
+      "latencyMs": 3.68,
       "failures": []
     },
     {
       "id": 22,
+      "city": "Hyderabad",
+      "text": "chicken biryani for two",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 8,
-      "latencyMs": 3.19,
+      "latencyMs": 5.46,
       "failures": []
     },
     {
       "id": 23,
+      "city": "Pune",
+      "text": "jain food, gluten free",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 2.41,
+      "latencyMs": 2.86,
       "failures": []
     },
     {
       "id": 24,
+      "city": "Chennai",
+      "text": "chinese food, I am allergic to soy",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.64,
+      "latencyMs": 0.53,
       "failures": []
     },
     {
       "id": 25,
+      "city": "Bengaluru",
+      "text": "make it two",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.12,
+      "latencyMs": 0.15,
       "failures": []
     },
     {
       "id": 26,
+      "city": "Mumbai",
+      "text": "egg fried rice please",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 1.23,
+      "latencyMs": 1.26,
       "failures": []
     },
     {
       "id": 27,
+      "city": "Delhi",
+      "text": "a dessert under 150",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 5,
-      "latencyMs": 1.27,
+      "latencyMs": 2.06,
       "failures": []
     },
     {
       "id": 28,
+      "city": "Hyderabad",
+      "text": "a vegetarian dinner without dairy under 350",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 2.32,
+      "latencyMs": 2.04,
       "failures": []
     },
     {
       "id": 29,
+      "city": "Pune",
+      "text": "chicken biryani for two",
       "success": false,
+      "outcome": "infeasible_dataset_refused",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 1.15,
+      "latencyMs": 1.95,
       "failures": [
         "No order preview awaiting confirmation"
-      ]
+      ],
+      "note": "Dataset has 0 chicken biryani dishes at open restaurants in Pune."
     },
     {
       "id": 30,
+      "city": "Chennai",
+      "text": "jain food, gluten free",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 1.99,
+      "latencyMs": 1.92,
       "failures": []
     },
     {
       "id": 31,
+      "city": "Bengaluru",
+      "text": "chinese food, I am allergic to soy",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.56,
+      "latencyMs": 0.6,
       "failures": []
     },
     {
       "id": 32,
+      "city": "Mumbai",
+      "text": "make it two",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.19,
+      "latencyMs": 0.2,
       "failures": []
     },
     {
       "id": 33,
+      "city": "Delhi",
+      "text": "egg fried rice please",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 1.74,
+      "latencyMs": 1.81,
       "failures": []
     },
     {
       "id": 34,
+      "city": "Hyderabad",
+      "text": "a dessert under 150",
       "success": false,
+      "outcome": "infeasible_dataset_refused",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.33,
+      "latencyMs": 0.49,
       "failures": [
         "No matching cart within budget"
-      ]
+      ],
+      "note": "Dataset has 0 open Desserts restaurants in Hyderabad."
     },
     {
       "id": 35,
+      "city": "Pune",
+      "text": "a vegetarian dinner without dairy under 350",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 2.62,
+      "latencyMs": 3.91,
       "failures": []
     },
     {
       "id": 36,
+      "city": "Chennai",
+      "text": "chicken biryani for two",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 9,
-      "latencyMs": 4.12,
+      "latencyMs": 3.1,
       "failures": []
     },
     {
       "id": 37,
+      "city": "Bengaluru",
+      "text": "jain food, gluten free",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 7,
-      "latencyMs": 1.74,
+      "latencyMs": 1.96,
       "failures": []
     },
     {
       "id": 38,
+      "city": "Mumbai",
+      "text": "chinese food, I am allergic to soy",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 0.42,
+      "latencyMs": 0.58,
       "failures": []
     },
     {
       "id": 39,
+      "city": "Delhi",
+      "text": "make it two",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 0,
-      "latencyMs": 0.13,
+      "latencyMs": 0.15,
       "failures": []
     },
     {
       "id": 40,
+      "city": "Hyderabad",
+      "text": "egg fried rice please",
       "success": true,
+      "outcome": "pass",
       "violations": 0,
       "toolCalls": 1,
-      "latencyMs": 2.08,
+      "latencyMs": 1.91,
       "failures": []
     }
   ]

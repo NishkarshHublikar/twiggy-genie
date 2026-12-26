@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 
+const evalSecret = 'smoke-eval-secret-' + Date.now()
 const child = spawn(process.execPath, ['scripts/start.ts'], {
-  env: { ...process.env, PORT: '0', TWIGGY_DEMO_DB: ':memory:', GENIE_PROVIDER: 'rules' },
+  env: { ...process.env, PORT: '0', TWIGGY_DEMO_DB: ':memory:', GENIE_PROVIDER: 'rules', EVAL_TOKEN_SECRET: evalSecret },
   stdio: ['ignore', 'pipe', 'inherit'],
 })
-const timeout = setTimeout(() => child.kill(), 15000)
+const timeout = setTimeout(() => child.kill(), 20000)
 try {
   const port = await new Promise<number>((resolve, reject) => {
     let output = ''
@@ -26,7 +28,37 @@ try {
   assert.ok(asset, 'Built JavaScript asset is present')
   assert.equal((await fetch(base + asset)).status, 200)
   assert.deepEqual(await (await fetch(base + '/api/health')).json(), { status: 'ok' })
-  console.log('Production page, asset and API checks passed.')
+
+  // Auth & isolated profile check
+  const signup = await fetch(base + '/api/auth/signup', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Smoke User', email: 'smoke@example.com', password: 'password123',
+      profile: { address: '1 Test Street, Bengaluru', city: 'Bengaluru', diet: 'veg', allergens: [], budget: 500 },
+    }),
+  })
+  assert.equal(signup.status, 201)
+
+  // Remote MCP auth enforcement + eval token contract
+  assert.equal((await fetch(base + '/mcp', { method: 'POST' })).status, 401)
+  const minted = await fetch(base + '/api/eval/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Eval-Secret': evalSecret },
+    body: JSON.stringify({ label: 'smoke', profile: { city: 'Bengaluru', diet: 'veg', allergens: [], budget: 500 } }),
+  })
+  assert.equal(minted.status, 201)
+  const { token } = await minted.json() as { token: string }
+  const client = new Client({ name: 'smoke-mcp-client', version: '1.0.0' })
+  const transport = new StreamableHTTPClientTransport(new URL(base + '/mcp'), {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+  })
+  await client.connect(transport)
+  try {
+    const tools = await client.listTools()
+    assert.equal(tools.tools.length, 8)
+  } finally {
+    await client.close()
+  }
+  console.log('Production page, asset, API, auth, eval-token and remote MCP checks passed.')
 } finally {
   clearTimeout(timeout)
   if (child.exitCode === null) {

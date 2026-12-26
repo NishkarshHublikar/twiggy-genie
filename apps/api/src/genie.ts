@@ -2,13 +2,13 @@ import type { Catalogue, Dish, FoodProfile } from '../../../packages/shared/src/
 import type { ChatMessage, Conversation, ToolStep } from '../../../packages/shared/src/chat.ts'
 import { dishRestriction, previewCart, type Cart, type CartPreview } from '../../../packages/shared/src/cart.ts'
 import { CommerceTools, type ToolName } from './tools.ts'
-import type { DemoStore } from './store.ts'
+import type { CommerceStore } from './store.ts'
 import { cityCentres, deliveryEta } from '../../../packages/shared/src/commerce.ts'
 
 const foods = ['prawn', 'paneer', 'dosa', 'biryani', 'noodles', 'rice', 'curry', 'thali', 'roti', 'samosa', 'idli', 'pasta', 'pizza', 'upma', 'chicken', 'dal', 'chaat', 'egg', 'fried', 'salad', 'khichdi']
 const numbers: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 }
 
-export function runGenie(message: string, catalogue: Catalogue, store: DemoStore, tools: CommerceTools): ChatMessage {
+export function runGenie(message: string, catalogue: Catalogue, store: CommerceStore, tools: CommerceTools): ChatMessage {
   const conversation = store.conversation<Conversation>({ messages: [] })
   const steps: ToolStep[] = []
   const call = (name: ToolName, input: unknown) => {
@@ -121,9 +121,36 @@ export function runGenie(message: string, catalogue: Catalogue, store: DemoStore
       const cuisine = ['Chinese', 'Desserts', 'Seafood', 'North Indian', 'South Indian', 'Healthy', 'Street Food']
         .find((c) => foodText.includes(c.toLowerCase())) ?? (/\bdessert\b/.test(foodText) ? 'Desserts' : undefined)
       const generic = /\b(jain|vegetarian|veg)\b.*\b(food|lunch|dinner|meal)\b/.test(foodText) ||
-        (/\bspicy\b/.test(foodText) && /\b(vegetarian|veg|jain)\b/.test(foodText))
+        (/\bspicy\b/.test(foodText) && (/\b(vegetarian|veg|jain)\b/.test(foodText) || /\b\d+\s*(?:min|mins|minute|minutes)\b/.test(foodText)))
       const previous = catalogue.dishes.find((d) => d.id === conversation.lastDishId)
-      if (quantityMatch && !food && previous && !swap) {
+      const namedRestaurant = lower.match(/\bfrom\s+([a-z0-9][a-z0-9 &'-]{2,40}?)(?:\s*,|\s+please|\s+under|\s+for|\s+whatever|$)/i)?.[1]?.trim()
+      if (namedRestaurant && !foods.some((f) => new RegExp(`\\b${f}\\b`).test(namedRestaurant)) && !cuisine && !generic && !swap) {
+        const profile = store.state().profile
+        const city = Object.keys(cityCentres).find((name) => lower.includes(name.toLowerCase())) ?? profile.city
+        const search = call('search_restaurants', { city, query: namedRestaurant })
+        const matches = search.restaurants as { id: string; name: string }[]
+        const exact = matches.find((r) => r.name.toLowerCase() === namedRestaurant.toLowerCase()) ?? matches[0]
+        if (!exact) {
+          reply = `I could not find ${namedRestaurant} among open restaurants in ${city}. Would you like another restaurant or dish?`
+        } else {
+          const menu = call('get_menu', { restaurant_id: exact.id })
+          const safeDishes = (menu.dishes as Dish[])
+            .filter((d) => !dishRestriction(d, profile) && d.price + 34 <= profile.budget)
+            .sort((a, b) => b.rating - a.rating || a.price - b.price)
+          const chosen = safeDishes[0]
+          if (!chosen) {
+            reply = `I could not find a dish at ${exact.name} matching your diet, allergen and budget preferences.`
+          } else {
+            call('add_to_cart', { dish_id: chosen.id, quantity: 1, mode: 'set' })
+            const result = call('preview_order', {})
+            const preview = result.preview as CartPreview
+            conversation.lastDishId = chosen.id
+            conversation.pendingConfirmation = String(result.confirmation_id)
+            conversation.awaitingExtra = false
+            reply = `From ${exact.name}, I added ${chosen.name} (matching your profile). Total ₹${preview.total}, ETA ${preview.etaMinutes} minutes. Say yes to place the order.`
+          }
+        }
+      } else if (quantityMatch && !food && previous && !swap) {
         const quantity = Number(quantityMatch[1]) || numbers[quantityMatch[1]]
         call('add_to_cart', { dish_id: previous.id, quantity, mode: 'set' })
         const result = call('preview_order', {})
@@ -146,14 +173,13 @@ export function runGenie(message: string, catalogue: Catalogue, store: DemoStore
         } else {
           const profile: FoodProfile = store.state().profile
           const prior = swap ? conversation.constraints : undefined
-          const explicitBudget = requestLower.match(/(?:under|below|budget(?: of)?|less than)\s*₹?\s*(\d+)(?!\d|\s*min)/)?.[1]
+          const explicitBudget = requestLower.match(/(?:under|below|budget(?: of)?|less than|max(?:imum)?)\s*(?:₹|rs\.?|inr)?\s*(\d+)(?!\d|\s*min)/)?.[1]
           const budget = Number(explicitBudget ?? prior?.maxTotal ?? profile.budget)
-          const eta = Number(requestLower.match(/(?:within|under|in|by)\s*(\d+)\s*(?:min|minute)/)?.[1] ?? prior?.maxEta ?? 0)
+          const eta = Number(requestLower.match(/(?:within|under|in|by)\s*(\d+)\s*(?:min|mins|minute|minutes)/)?.[1] ?? prior?.maxEta ?? 0)
           const excluded = ['peanut', 'dairy', 'egg', 'gluten', 'shellfish', 'soy', 'tree_nut']
             .filter((a) => {
-              const name = a.replace('_', ' ')
-              return requestLower.includes(`no ${name}`) || requestLower.includes(`without ${name}`) ||
-                requestLower.includes(`allergic to ${name}`) || requestLower.includes(`${name} free`)
+              const name = a.replace('_', '[- ]?')
+              return new RegExp(`(?:no |without |allergic to )${name}s?\\b|\\b${name}s?[- ]free`).test(requestLower)
             })
           for (const allergen of prior?.excluded ?? []) if (!excluded.includes(allergen)) excluded.push(allergen as typeof excluded[number])
           const explicitNonveg = /\b(non[ -]?veg|non[ -]?vegetarian|nonveg)\b/.test(requestLower)

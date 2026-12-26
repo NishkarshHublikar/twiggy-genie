@@ -1,11 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { CommerceTools, toolInputs, toolNames, toolOutputs } from './tools.ts'
 
-export function createMcpServer(tools: CommerceTools) {
-  const server = new McpServer({ name: 'twiggy-genie-local', version: '0.1.0' })
+export function createMcpServer(tools: CommerceTools, serverName = 'twiggy-genie') {
+  const server = new McpServer({ name: serverName, version: '0.2.0' })
   for (const name of toolNames) {
     server.registerTool(name, {
-      description: `Twiggy local demo commerce operation · ${name.replaceAll('_', ' ')}`,
+      description: `Twiggy commerce operation · ${name.replaceAll('_', ' ')}`,
       inputSchema: toolInputs[name],
       outputSchema: toolOutputs[name],
     }, async (args: unknown) => {

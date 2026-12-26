@@ -1,79 +1,90 @@
 # Twiggy Genie
 
-Food discovery and ordering for Twiggy. The current build includes a catalogue, persistent local demo commerce, local MCP tools and Genie chat.
+Food discovery and ordering platform for Twiggy — built with a React frontend, Node.js 22+ API (built-in `node:sqlite`), per-user accounts, local stdio and remote Streamable HTTP MCP servers, and a live Gemini-backed Genie ordering assistant with a zero-cost rules fallback.
+
+Repository: https://github.com/NishkarshHublikar/twiggy-genie
 
 ## Run locally
 
-Use Node.js 22.18 or newer and npm.
+Requires **Node.js 22.18+** and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. The API runs on port 3001. Run checks with
+Open the URL printed by Vite. The API and `/mcp` server run on port `3001` (proxied by Vite).
+
+Run verification checks:
 
 ```sh
-npm test
-npm run build
-npm run eval
+npm test                 # 34 automated tests
+npm run build            # TypeScript check + Vite production bundle
+npm run eval             # 40-intent benchmark + 8-restaurant injection audit
+npm run smoke:production # Isolated production server, auth, eval-token & remote MCP check
 ```
 
-## Production build
+## Production build & hosting
 
-Run `npm run build` followed by `npm start`. The production process serves the built web app and API on `PORT` (default 3001). A `Procfile` is included for hosts that support a web process.
+```sh
+npm run build
+npm start
+```
 
-Use Node.js 22.18 or newer. Set `TWIGGY_DEMO_DB` to a file on a persistent volume if the host provides one. Without persistent storage, demo data may disappear when the process restarts. Configure Gemini environment variables on the host if using model mode.
+The production server serves the built web app, REST API (`/api/*`), and remote Streamable HTTP MCP server (`/mcp`) from a single process on `PORT` (default `3001`). Ready-to-use configs are included: [Dockerfile](Dockerfile), [render.yaml](render.yaml), and [Procfile](Procfile). See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for environment variables and hosting steps.
 
-The current app uses one shared demo workspace. A production multi-user release still requires the outstanding account and remote MCP integrations listed below. Use synthetic demo data only.
+## Key features
 
-## Features
+- **Catalogue**: 120 restaurants (`R001`–`R120`) and 3,000 dishes (`D0001`–`D3000`) across 6 Indian cities with filtering by city, cuisine, price, rating, vegetarian options, and delivery ETA.
+- **Accounts & persistent profiles**: Individual signup, sign-in, and sign-out (`scrypt` password hashing, `HttpOnly` session cookies, Bearer tokens). Each account has strictly isolated cart, persistent delivery address, diet/allergen preferences, order confirmations, order history, and Genie conversation. A shared demo workspace remains available without signing in.
+- **Commerce lifecycle**: Closed-restaurant blocking, single-restaurant carts, catalogue-priced totals (₹29 delivery + ₹5 platform fee), distance + prep ETA, expiring cart-versioned confirmations, cross-city guard, high-value (>₹2,000) double confirmation, simulated order progression (`PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED`), and cancellation before preparation.
+- **Genie AI agent**: Streaming chat with tool-activity trace and live cart panel. Supports live **Gemini** function calling over MCP (`GENIE_PROVIDER=gemini`) and a zero-cost deterministic **rules** engine (`GENIE_PROVIDER=rules`). Enforces budget, ETA, diet, allergen, spice, and prompt-injection safety before previews and confirmation.
+- **MCP servers (stdio + remote Streamable HTTP)**: Exposes 8 typed tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`).
 
-- Browse 120 restaurants and 3,000 dishes across six cities.
-- Filter by city, cuisine, price, rating, vegetarian options and delivery ETA.
-- Set food preferences and a delivery address. The address stays in browser storage.
-- Add items, review totals, place demo orders and track or cancel them.
-- Use Genie’s streaming chat for multi-turn cart edits and order previews. Model-backed and local rules modes are available.
-- View tool activity and the live cart in the chat.
+## Remote MCP & evaluation token contract
 
-## Local MCP
+1. **Issue an evaluation token**: `POST /api/eval/token`
+   - Authenticated via either a logged-in session/Bearer token **or** header `X-Eval-Secret: <EVAL_TOKEN_SECRET>`.
+   - Optional body: `{ "label": "eval-run", "fresh": true, "profile": { "city": "Bengaluru", "diet": "veg", "allergens": ["peanut"], "budget": 500 } }`.
+   - Returns `201`: `{ token, token_type: "Bearer", expires_at, label, user_id, mcp_url, profile }`.
+2. **Connect via Streamable HTTP**: `<origin>/mcp` with header `Authorization: Bearer <token>`.
+   - Missing, invalid, expired, or revoked tokens return `401` with `WWW-Authenticate: Bearer`.
+   - Each token operates inside its strictly isolated user workspace.
+3. **Revoke a token**: `DELETE /api/eval/token` with `Authorization: Bearer <token>`.
 
-Run the stdio server from the repository directory with
+Signed-in users can also issue and copy a Bearer token directly from the **Account & profile** page in the UI.
+
+## Local MCP (stdio)
 
 ```sh
 node apps/api/src/mcp-stdio.ts
 ```
 
-An MCP client can launch that command with the repository as its working directory. The API and MCP process share `.local/twiggy.sqlite`. Set `TWIGGY_DEMO_DB` to use another database path.
+Shares `.local/twiggy.sqlite` (override with `TWIGGY_DEMO_DB` and optional `TWIGGY_USER_ID`).
 
-The local server exposes search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order and cancel_order.
+## Gemini configuration
 
-## Model-backed Genie
-
-The default is local rules mode. For Gemini-backed Genie, create an API key in [Google AI Studio](https://aistudio.google.com/api-keys), then create a local `.env` file in the repository root with
+Create a `.env` file in the repository root (see [.env.example](.env.example)):
 
 ```dotenv
 GENIE_PROVIDER=gemini
 GEMINI_API_KEY=your_key_here
 GEMINI_MODEL=gemini-3.5-flash-lite
+EVAL_TOKEN_SECRET=replace_with_a_random_secret
 ```
 
-Start with `npm run dev`. Existing environment variables take precedence over the file. The example key is a placeholder. The default model is `gemini-3.5-flash-lite` and can be changed to a model available to your project.
+Get a key from [Google AI Studio](https://aistudio.google.com/api-keys). Free-tier quotas apply (e.g., 15 RPM on `gemini-3.5-flash-lite`). Use synthetic demo data only on free tiers. Set `GENIE_PROVIDER=rules` to run without an API key.
 
-Google lists free input and output for this model on its limited free tier. Availability and quotas depend on the project and region. Paid-tier usage can incur charges. Check [Google pricing](https://ai.google.dev/gemini-api/docs/pricing) before enabling billing. Free-tier content may be used to improve Google products, so avoid sensitive data.
+## Evaluation & documentation
 
-Model mode sends chat messages, food preferences and relevant tool results to Google. Genie uses the same local MCP tools through an in-memory client and streams responses. The local rules mode remains available by setting `GENIE_PROVIDER=rules`.
+- [Evaluation report](docs/EVALUATION.md) & [raw results](docs/eval-results.json) — 35/40 direct passes, 5/40 dataset-infeasible safely refused, 0 actionable failures, 0 constraint violations, 8/8 prompt-injection audit passed.
+- [Architecture](ARCHITECTURE.md)
+- [Deployment guide](docs/DEPLOYMENT.md)
+- [Daily progress](docs/PROGRESS.md) & [roadmap](docs/ROADMAP.md)
+- [Original dataset guide](data/README.md)
 
-Automated tests use simulated model streams. A live Gemini request requires your key and has not been verified in this workspace.
+## Submission links
 
-## Evaluation
-
-`npm run eval` runs all 40 supplied intents against fresh in-memory demo stores and writes [results](docs/eval-results.json). The runner measures task checks, observed cart constraint violations, tool calls and latency. The local engine makes no model API calls, so model cost is zero. Infrastructure costs are excluded.
-
-## Project progress
-
-See the [daily log](docs/PROGRESS.md), [roadmap](docs/ROADMAP.md) and [architecture](ARCHITECTURE.md). The original dataset and field guide are in [data](data/README.md).
-
-## Release status
-
-The database contains one shared demo workspace. Accounts, per-user data, the evaluation token endpoint and remote Streamable HTTP MCP remain pending. Local MCP and optional model-backed chat are available for development. Deployment and full challenge verification remain pending.
+- GitHub repository: https://github.com/NishkarshHublikar/twiggy-genie
+- Public deployment URL: *Pending host account connection (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))*
+- Demo walkthrough: Sign up on **Profile** → save city/diet/allergens/address → issue a Bearer MCP token or open **Genie** → ask for a meal within budget/allergens → review preview and reply `yes` to place the simulated order → track or cancel in **Cart → Order history**.

@@ -206,3 +206,15 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .profile-section { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+.account-card { border: 1px solid var(--line); border-radius: 16px; background: var(--surface, #fff); padding: 1.5rem; margin-bottom: 1.5rem; }
+.account-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.account-header h2 { margin: 0.25rem 0 0; }
+.auth-switch { display: inline-flex; gap: 0.4rem; }
+.auth-switch button { border: 1px solid var(--line); background: transparent; padding: 0.4rem 0.9rem; border-radius: 999px; cursor: pointer; font: inherit; }
+.auth-switch button.active { background: var(--ink, #1c1917); color: #fff; border-color: var(--ink, #1c1917); }
+.auth-form .profile-actions { margin-top: 1rem; }
+.mcp-token-box { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.mcp-token-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.token-result { margin-top: 0.75rem; padding: 0.75rem; border-radius: 10px; background: rgba(0, 0, 0, 0.04); display: grid; gap: 0.4rem; }
+.token-result code { word-break: break-all; font-size: 0.85rem; }

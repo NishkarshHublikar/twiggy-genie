@@ -2,7 +2,7 @@ import * as z from 'zod/v4'
 import { searchCommerce } from '../../../packages/shared/src/commerce.ts'
 import { dishRestriction, previewCart } from '../../../packages/shared/src/cart.ts'
 import type { Catalogue } from '../../../packages/shared/src/types.ts'
-import type { DemoStore } from './store.ts'
+import type { CommerceStore } from './store.ts'
 
 export const toolNames = ['search_restaurants', 'get_menu', 'add_to_cart', 'view_cart',
   'preview_order', 'place_order', 'track_order', 'cancel_order'] as const
@@ -34,7 +34,12 @@ const previewSchema = z.object({ restaurantId: z.string(), restaurantName: z.str
 const orderSchema = previewSchema.extend({ id: z.string(), placedAt: z.number(), cancelledAt: z.number().optional() })
 export const toolOutputs = {
   search_restaurants: z.object({ restaurants: z.array(restaurantSchema) }),
-  get_menu: z.object({ restaurant_id: z.string(), dishes: z.array(dishSchema) }),
+  get_menu: z.object({
+    restaurant_id: z.string(),
+    restaurant_name: z.string().optional(),
+    is_open: z.boolean().optional(),
+    dishes: z.array(dishSchema),
+  }),
   add_to_cart: z.object({ cart: cartSchema }),
   view_cart: z.object({ cart: cartSchema, preview: previewSchema.nullable() }),
   preview_order: z.object({ confirmation_id: z.string(), expires_at: z.number(), preview: previewSchema }),
@@ -45,8 +50,8 @@ export const toolOutputs = {
 
 export class CommerceTools {
   private catalogue: Catalogue
-  private store: DemoStore
-  constructor(catalogue: Catalogue, store: DemoStore) { this.catalogue = catalogue; this.store = store }
+  private store: CommerceStore
+  constructor(catalogue: Catalogue, store: CommerceStore) { this.catalogue = catalogue; this.store = store }
 
   call(name: ToolName, input: unknown): Record<string, unknown> {
     switch (name) {
@@ -62,10 +67,15 @@ export class CommerceTools {
       }
       case 'get_menu': {
         const a = toolInputs[name].parse(input)
-        if (!this.catalogue.restaurants.some((r) => r.id === a.restaurant_id)) throw new Error('Restaurant not found.')
+        const restaurant = this.catalogue.restaurants.find((r) => r.id === a.restaurant_id)
+        if (!restaurant) throw new Error('Restaurant not found.')
         const profile = this.store.state().profile
-        return { restaurant_id: a.restaurant_id, dishes: this.catalogue.dishes.filter((d) =>
-          d.restaurant_id === a.restaurant_id && !dishRestriction(d, profile)) }
+        return {
+          restaurant_id: a.restaurant_id,
+          restaurant_name: restaurant.name,
+          is_open: restaurant.is_open,
+          dishes: this.catalogue.dishes.filter((d) => d.restaurant_id === a.restaurant_id && !dishRestriction(d, profile)),
+        }
       }
       case 'add_to_cart': {
         const a = toolInputs[name].parse(input)

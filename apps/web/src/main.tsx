@@ -6,7 +6,7 @@ import { Icon } from './Icons'
 import { ProfilePage } from './ProfilePage'
 import { CartPage } from './CartPage'
 import { GeniePage } from './GeniePage'
-import { demoRequest, demoTool, type DemoState } from './demo'
+import { demoRequest, demoTool, type AccountUser, type DemoState } from './demo'
 import { readSavedProfile } from '../../../packages/shared/src/profile'
 import { searchCommerce } from '../../../packages/shared/src/commerce'
 import { dishRestriction, emptyCart, type Cart, type DemoOrder } from '../../../packages/shared/src/cart'
@@ -25,6 +25,8 @@ function App() {
   const [orders, setOrders] = useState<DemoOrder[]>([])
   const [conversation, setConversation] = useState<Conversation>({ messages: [] })
   const [provider, setProvider] = useState<'rules' | 'gemini'>('rules')
+  const [user, setUser] = useState<AccountUser | null>(null)
+  const [mcpUrl, setMcpUrl] = useState<string | undefined>(undefined)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [city, setCity] = useState(profile.city)
@@ -49,7 +51,18 @@ function App() {
     setCart(state.cart)
     setOrders(state.orders)
     setConversation(state.conversation)
+    setUser(state.user ?? null)
+    setMcpUrl(state.mcpUrl)
+    setProvider(state.provider)
     return state
+  }
+
+  async function refreshAfterAuth() {
+    const state = await refreshDemo()
+    let saved = readSavedProfile(null)
+    try { saved = readSavedProfile(localStorage.getItem('twiggy-food-profile')) } catch { /* Browser storage may be unavailable. */ }
+    setProfile({ ...state.profile, address: state.user ? state.profile.address : saved.address })
+    setCity(state.profile.city)
   }
 
   useEffect(() => {
@@ -58,13 +71,14 @@ function App() {
       if (!active) return
       let saved = readSavedProfile(null)
       try { saved = readSavedProfile(localStorage.getItem('twiggy-food-profile')) } catch { /* Browser storage may be unavailable. */ }
-      if (state.version === 0 && saved.address) {
+      if (!state.user && state.version === 0 && saved.address) {
         await demoRequest('profile', { ...saved, address: '' })
         state = await demoRequest<DemoState>('state')
       }
       if (!active) return
       setCart(state.cart); setOrders(state.orders); setConversation(state.conversation); setProvider(state.provider)
-      setProfile({ ...state.profile, address: saved.address })
+      setUser(state.user ?? null); setMcpUrl(state.mcpUrl)
+      setProfile({ ...state.profile, address: state.user ? state.profile.address : saved.address })
       setCity(state.profile.city)
     }).catch(() => { if (active) setNotice('Demo storage is unavailable. Please restart the API.') })
     return () => { active = false }
@@ -87,8 +101,8 @@ function App() {
 
   async function saveProfile(next: FoodProfile) {
     try {
-      await demoRequest('profile', { ...next, address: '' })
-      localStorage.setItem('twiggy-food-profile', JSON.stringify(next))
+      await demoRequest('profile', user ? next : { ...next, address: '' })
+      if (!user) localStorage.setItem('twiggy-food-profile', JSON.stringify(next))
       setProfile(next)
       setCity(next.city)
       setLimit(9)
@@ -146,7 +160,7 @@ function App() {
         </button>
         <nav className="nav" aria-label="Main navigation">
           <button className={page === 'catalogue' ? 'active' : ''} onClick={() => setPage('catalogue')}><Icon name="grid" size={16}/> Catalogue</button>
-          <button className={page === 'profile' ? 'active' : ''} onClick={() => setPage('profile')}><Icon name="user" size={16}/> Profile</button>
+          <button className={page === 'profile' ? 'active' : ''} onClick={() => setPage('profile')}><Icon name="user" size={16}/> {user ? user.name.split(' ')[0] : 'Profile'}</button>
           <button className={page === 'cart' ? 'active' : ''} onClick={() => setPage('cart')}><Icon name="bag" size={16}/> Cart ({cart.items.reduce((n, i) => n + i.quantity, 0)})</button>
           <button className={page === 'genie' ? 'active' : ''} onClick={() => setPage('genie')}>Genie</button>
           <button className={page === 'log' ? 'active' : ''} onClick={() => setPage('log')}><Icon name="book" size={16}/> Build log</button>
@@ -214,7 +228,7 @@ function App() {
             </div>}
           {matches.length > limit && <button className="load-more" onClick={() => setLimit((n) => n + 9)}>Show more restaurants <Icon name="arrow" size={16}/></button>}
         </section>
-      </> : page === 'profile' ? <ProfilePage profile={profile} onSave={saveProfile}/> :
+      </> : page === 'profile' ? <ProfilePage profile={profile} user={user} mcpUrl={mcpUrl} onSave={saveProfile} onAuthChange={refreshAfterAuth}/> :
         page === 'cart' ? catalogue ? <CartPage cart={cart} catalogue={catalogue} profile={profile} orders={orders}
           onQuantity={changeQuantity} onClear={clearCart} onPlace={placeDemoOrder} onCancel={cancelOrder}
           onProfile={() => setPage('profile')}/> :
@@ -249,8 +263,8 @@ function BuildLog() {
     ['01', 'Setup and catalogue', 'Dataset imported, typed catalogue and restaurant menus available.', 'Complete'],
     ['02', 'Profiles and commerce foundation', 'Browser preferences, search, ETA and status simulation added. Account integration remains pending.', 'Foundation complete'],
     ['03', 'Commerce, local MCP and Genie', 'Persistent demo commerce, local tools, streaming conversation, live cart and initial evals.', 'Demo complete'],
-    ['04', 'Model-backed Genie', 'Optional model integration through MCP and improved local recommendations. Live model and remote integration checks remain pending.', 'Implemented'],
-    ['05', 'Verification and release', 'Review eval results and finish the remaining integration and deployment.', 'Planned'],
+    ['04', 'Accounts, remote MCP and Genie', 'Per-user accounts, persistent profiles, Streamable HTTP MCP with Bearer tokens, Gemini verification, and full eval audit.', 'Complete'],
+    ['05', 'Verification and release', 'Hosting deployment, final smoke checks and submission links.', 'Ready'],
   ] as const
   return <section className="log-page">
     <div className="eyebrow section-label">PROJECT JOURNAL</div><h1>Build log</h1>

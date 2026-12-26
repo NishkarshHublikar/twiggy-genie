@@ -10,7 +10,7 @@
     "mcp:local": "node apps/api/src/mcp-stdio.ts",
     "eval": "node scripts/evaluate.ts",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts",
-    "test": "node --test tests/catalogue.test.ts tests/api.test.ts tests/profile.test.ts tests/commerce.test.ts tests/cart.test.ts tests/genie.test.ts tests/mcp.test.ts tests/persistence.test.ts tests/model-genie.test.ts tests/gemini-stream.test.ts",
+    "test": "node --test tests/catalogue.test.ts tests/api.test.ts tests/profile.test.ts tests/commerce.test.ts tests/cart.test.ts tests/genie.test.ts tests/mcp.test.ts tests/persistence.test.ts tests/model-genie.test.ts tests/gemini-stream.test.ts tests/accounts-and-mcp.test.ts tests/constraints.test.ts",
     "preview": "vite preview --config apps/web/vite.config.ts",
     "start": "node scripts/start.ts",
     "smoke:production": "node scripts/smoke-production.ts"
