@@ -95,6 +95,10 @@ Orders and carts are local demos. Account integration, persistent server-side or
 - Verified the production page, JavaScript asset and API health endpoint locally.
 - Added a production web and API integration test.
 
+## Day 04 - Repeatable production smoke check
+
+- Added `npm run smoke:production` to verify the built page, JavaScript asset and API in an isolated demo process.
+
 ### Remaining for release
 
 Accounts, per-user persistence, the evaluation token endpoint, remote Streamable HTTP MCP, broader live model verification and deployment remain pending.
