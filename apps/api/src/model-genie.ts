@@ -1,11 +1,11 @@
 import { GoogleGenAI, type Content, type Part } from '@google/genai'
 import * as z from 'zod/v4'
 import type { Conversation, ChatMessage, ToolStep } from '../../../packages/shared/src/chat.ts'
-import type { CartPreview } from '../../../packages/shared/src/cart.ts'
+import { previewCart, type CartPreview } from '../../../packages/shared/src/cart.ts'
 import { toolInputs, toolNames, type ToolName } from './tools.ts'
 import type { ToolCaller } from './mcp-client.ts'
 import type { DemoStore } from './store.ts'
-import type { Catalogue } from '../../../packages/shared/src/types.ts'
+import type { Catalogue, FoodProfile } from '../../../packages/shared/src/types.ts'
 
 const descriptions: Record<ToolName, string> = {
   search_restaurants: 'Find open restaurants by city, cuisine, price, rating and delivery time.',
@@ -38,6 +38,46 @@ export interface ModelInput {
 }
 export type ModelStream = (input: ModelInput) => AsyncIterable<ModelEvent>
 export type GenieEvent = { type: 'delta'; text: string } | { type: 'tool'; step: ToolStep } | { type: 'done'; message: ChatMessage }
+
+type FoodConstraints = NonNullable<Conversation['constraints']>
+
+function requestedConstraints(message: string, profile: FoodProfile, previous?: FoodConstraints): FoodConstraints {
+  const text = message.toLowerCase()
+  const isEdit = /\b(make it|swap|replace|change|instead|less spicy|quantity)\b/.test(text) ||
+    (!/\b(order|new|start|another|recommend|suggest)\b/.test(text) && text.trim().split(/\s+/).length <= 4)
+  const prior = isEdit ? previous : undefined
+  const budget = text.match(/(?:under|below|budget(?: of)?|less than)\s*₹?\s*(\d+)(?!\d|\s*min)/)?.[1]
+  const eta = text.match(/(?:within|under|in|by)\s*(\d+)\s*(?:min|minute)/)?.[1]
+  const excluded = new Set(prior?.excluded ?? [])
+  for (const allergen of ['peanut', 'dairy', 'egg', 'gluten', 'shellfish', 'soy', 'tree_nut']) {
+    const name = allergen.replace('_', ' ')
+    if (new RegExp(`(?:no |without |allergic to )${name}s?\\b|\\b${name}s? free`).test(text)) excluded.add(allergen)
+  }
+  const dietText = text.replace(/\bnon[ -]?(?:veg|vegetarian)\b/g, '')
+  return {
+    maxTotal: Number(budget ?? prior?.maxTotal ?? profile.budget),
+    maxEta: Number(eta ?? prior?.maxEta ?? 0),
+    excluded: [...excluded],
+    veg: !!prior?.veg || /\b(veg|vegetarian|jain)\b/.test(dietText),
+    nonveg: !!prior?.nonveg || /\bnon[ -]?(?:veg|vegetarian)\b/.test(text),
+    jain: !!prior?.jain || /\bjain\b/.test(text),
+    spicy: /\b(very spicy|spicy)\b/.test(text) && !/\bless spicy\b/.test(text) || (!!prior?.spicy && !/\bless spicy\b/.test(text)),
+  }
+}
+
+function checkRequestedCart(catalogue: Catalogue, store: DemoStore, constraints?: FoodConstraints) {
+  if (!constraints) return
+  const { cart, profile } = store.state()
+  const preview = previewCart(cart, catalogue, profile)
+  const dishes = cart.items.map((item) => catalogue.dishes.find((dish) => dish.id === item.dishId)!)
+  if (preview.total > constraints.maxTotal || (constraints.maxEta && preview.etaMinutes > constraints.maxEta) ||
+    dishes.some((dish) => dish.allergens.some((a) => constraints.excluded.includes(a)) ||
+      (constraints.veg && dish.veg_type !== 'veg') || (constraints.jain && !dish.jain_friendly) ||
+      (constraints.nonveg && dish.veg_type !== 'nonveg') ||
+      (constraints.spicy && dish.spice_level < 4))) {
+    throw new Error('The cart does not match the requested budget, delivery time or food preferences. Please adjust it before ordering.')
+  }
+}
 
 export function geminiStream(): ModelStream {
   const apiKey = process.env.GEMINI_API_KEY
@@ -117,6 +157,7 @@ export async function* runModelGenie(
     const yieldStep: ToolStep[] = []
     let text: string
     try {
+      if (conversation.pendingConfirmation) checkRequestedCart(catalogue, store, conversation.constraints)
       if (!conversation.pendingConfirmation) text = 'There is no order preview waiting for confirmation. Ask me to review your cart first.'
       else if (!conversation.awaitingExtra && ((await call('view_cart', {})).preview as CartPreview | null)?.needsExtraConfirmation) {
         conversation.awaitingExtra = true
@@ -144,7 +185,7 @@ export async function* runModelGenie(
   }
   conversation.pendingConfirmation = undefined
   conversation.awaitingExtra = false
-  conversation.constraints = undefined
+  conversation.constraints = requestedConstraints(message, store.state().profile, conversation.constraints)
   conversation.pendingRequest = undefined
   const { profile, cart } = store.state()
   const instructions = [
@@ -182,6 +223,7 @@ export async function* runModelGenie(
       try {
         const args: unknown = JSON.parse(call.arguments)
         const parsed = toolInputs[name].parse(args)
+        if (name === 'preview_order') checkRequestedCart(catalogue, store, conversation.constraints)
         result = await tools.call(name, parsed)
         const step = { name, detail: JSON.stringify(parsed) }
         steps.push(step); yield { type: 'tool', step }

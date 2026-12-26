@@ -6,5 +6,5 @@ export interface Conversation {
   awaitingExtra?: boolean
   lastDishId?: string
   pendingRequest?: string
-  constraints?: { maxTotal: number; excluded: string[]; veg: boolean; jain: boolean; maxEta: number; spicy: boolean }
+  constraints?: { maxTotal: number; excluded: string[]; veg: boolean; nonveg?: boolean; jain: boolean; maxEta: number; spicy: boolean }
 }

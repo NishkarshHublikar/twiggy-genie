@@ -82,6 +82,12 @@ Orders and carts are local demos. Account integration, persistent server-side or
 - Added local environment-file support and documented free-tier limits and setup.
 - Added a simulated Gemini tool-response continuation test. Live verification requires a user-provided key.
 
+## Day 04 - Ordering constraints
+
+- Added checks for requested budget, delivery time, diet, allergens and spice before model-backed order previews and confirmation.
+- Added regression tests for rejected previews and follow-up edits.
+- Verified a live Gemini cart lookup using an in-memory demo store.
+
 ### Remaining for release
 
-Accounts, per-user persistence, the evaluation token endpoint, remote Streamable HTTP MCP, live model verification and deployment remain pending.
+Accounts, per-user persistence, the evaluation token endpoint, remote Streamable HTTP MCP, broader live model verification and deployment remain pending.
