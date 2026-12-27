@@ -33,7 +33,7 @@ test('accounts support signup, login, persistent address and strict per-user iso
     const signupA = await fetch(base + '/api/auth/signup', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: 'Asha Rao', email: 'asha@example.com', password: 'password123',
+        name: 'Asha Rao', email: ' Asha@Example.com ', password: 'password123',
         profile: { address: '12 MG Road, Bengaluru', city: 'Bengaluru', diet: 'veg', allergens: ['peanut'], budget: 600 },
       }),
     })
@@ -41,6 +41,7 @@ test('accounts support signup, login, persistent address and strict per-user iso
     const cookieA = signupA.headers.get('set-cookie')?.split(';')[0] ?? ''
     assert.ok(cookieA.startsWith('twiggy_session='))
     const dataA = await signupA.json() as { user: { id: string; email: string }; token: string; profile: { address: string } }
+    assert.equal(dataA.user.email, 'asha@example.com')
     assert.equal(dataA.profile.address, '12 MG Road, Bengaluru')
 
     // Duplicate email rejected
@@ -49,6 +50,14 @@ test('accounts support signup, login, persistent address and strict per-user iso
       body: JSON.stringify({ name: 'Asha Clone', email: 'asha@example.com', password: 'password123' }),
     })
     assert.equal(dup.status, 409)
+
+    const concurrentSignups = await Promise.all(['Concurrent@Example.com', 'concurrent@example.com'].map((email) =>
+      fetch(base + '/api/auth/signup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Concurrent User', email, password: 'password123' }),
+      }),
+    ))
+    assert.deepEqual(concurrentSignups.map((response) => response.status).sort(), [201, 409])
 
     // Wrong password rejected
     const badLogin = await fetch(base + '/api/auth/login', {

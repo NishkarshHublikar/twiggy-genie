@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { emptyCart, previewCart, setCartQuantity, cancelDemoOrder, demoOrderStatus, type Cart, type DemoOrder } from '../../../packages/shared/src/cart.ts'
 import { defaultProfile, profileErrors } from '../../../packages/shared/src/profile.ts'
 import type { Catalogue, FoodProfile } from '../../../packages/shared/src/types.ts'
-import { createOpaqueToken, EVAL_TOKEN_TTL_MS, hashToken, SESSION_TTL_MS } from './auth.ts'
+import { createOpaqueToken, EVAL_TOKEN_TTL_MS, hashToken, SESSION_TTL_MS, validateEmail } from './auth.ts'
 
 export const DEMO_USER_ID = 'demo'
 
@@ -93,6 +93,7 @@ export class DemoStore implements CommerceStore {
         is_eval INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL
       );
+      CREATE UNIQUE INDEX IF NOT EXISTS users_email_nocase_unique ON users (email COLLATE NOCASE);
       CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY,
         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -219,26 +220,38 @@ export class DemoStore implements CommerceStore {
 
   async createUser(input: { email: string; name: string; passwordHash: string; isEval?: boolean; profile?: Partial<FoodProfile> }, now = Date.now()): Promise<PublicUser> {
     await this.ready()
+    const email = validateEmail(input.email)
+    const profile: FoodProfile = { ...defaultProfile(), ...(input.profile ?? {}) }
+    if (profileErrors({ ...profile, address: profile.address.trim() || 'Demo' }).length) {
+      throw new Error('Invalid food preferences.')
+    }
     const id = randomUUID()
+    const tx = await this.client.transaction('write')
     try {
-      await this.client.execute({
+      await tx.execute({
         sql: 'INSERT INTO users (id, email, name, password_hash, is_eval, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        args: [id, input.email, input.name, input.passwordHash, input.isEval ? 1 : 0, now],
+        args: [id, email, input.name, input.passwordHash, input.isEval ? 1 : 0, now],
       })
+      await tx.execute({
+        sql: 'INSERT INTO user_state (user_id, cart, profile, version) VALUES (?, ?, ?, 0)',
+        args: [id, JSON.stringify(emptyCart()), JSON.stringify(profile)],
+      })
+      await tx.commit()
     } catch (error) {
+      await tx.rollback()
       const message = error instanceof Error ? error.message : ''
-      if (message.includes('UNIQUE') || message.includes('SQLITE_CONSTRAINT')) {
+      if (/unique constraint failed: (?:users\.email|index ['"]?users_email_nocase_unique)/i.test(message)) {
         throw new Error('An account with this email already exists.')
       }
       throw error
     }
-    await this.ensureUserStateRaw(id, input.profile)
-    return { id, email: input.email, name: input.name, isEval: Boolean(input.isEval), createdAt: now }
+    return { id, email, name: input.name, isEval: Boolean(input.isEval), createdAt: now }
   }
 
   async findUserByEmail(email: string): Promise<(PublicUser & { passwordHash: string }) | null> {
     await this.ready()
-    const row = await this.queryOne('SELECT id, email, name, password_hash, is_eval, created_at FROM users WHERE email = ?', [email])
+    const normalizedEmail = validateEmail(email)
+    const row = await this.queryOne('SELECT id, email, name, password_hash, is_eval, created_at FROM users WHERE email = ?', [normalizedEmail])
     if (!row) return null
     return { ...this.toPublicUser(row), passwordHash: String(row.password_hash) }
   }
