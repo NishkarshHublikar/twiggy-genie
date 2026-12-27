@@ -53,11 +53,11 @@ export class CommerceTools {
   private store: CommerceStore
   constructor(catalogue: Catalogue, store: CommerceStore) { this.catalogue = catalogue; this.store = store }
 
-  call(name: ToolName, input: unknown): Record<string, unknown> {
+  async call(name: ToolName, input: unknown): Promise<Record<string, unknown>> {
     switch (name) {
       case 'search_restaurants': {
         const a = toolInputs[name].parse(input)
-        const profile = this.store.state().profile
+        const profile = (await this.store.state()).profile
         const restaurants = searchCommerce(this.catalogue, {
           city: a.city ?? profile.city, query: a.query, cuisine: a.cuisine, maxPrice: a.max_price,
           minRating: a.min_rating, maxEta: a.max_eta, veg: a.veg ?? (profile.diet === 'veg' || profile.diet === 'jain'),
@@ -69,7 +69,7 @@ export class CommerceTools {
         const a = toolInputs[name].parse(input)
         const restaurant = this.catalogue.restaurants.find((r) => r.id === a.restaurant_id)
         if (!restaurant) throw new Error('Restaurant not found.')
-        const profile = this.store.state().profile
+        const profile = (await this.store.state()).profile
         return {
           restaurant_id: a.restaurant_id,
           restaurant_name: restaurant.name,
@@ -79,23 +79,23 @@ export class CommerceTools {
       }
       case 'add_to_cart': {
         const a = toolInputs[name].parse(input)
-        const current = this.store.state().cart.items.find((i) => i.dishId === a.dish_id)?.quantity ?? 0
-        return { cart: this.store.setQuantity(a.dish_id, a.mode === 'add' ? current + a.quantity : a.quantity) }
+        const current = (await this.store.state()).cart.items.find((i) => i.dishId === a.dish_id)?.quantity ?? 0
+        return { cart: await this.store.setQuantity(a.dish_id, a.mode === 'add' ? current + a.quantity : a.quantity) }
       }
       case 'view_cart': {
         toolInputs[name].parse(input)
-        const { cart, profile } = this.store.state()
+        const { cart, profile } = await this.store.state()
         return { cart, preview: cart.items.length ? previewCart(cart, this.catalogue, profile) : null }
       }
       case 'preview_order':
         toolInputs[name].parse(input)
-        return this.store.preview()
+        return await this.store.preview()
       case 'place_order': {
         const a = toolInputs[name].parse(input)
-        return { order: this.store.place(a.confirmation_id, a.confirm_high_value ?? false) }
+        return { order: await this.store.place(a.confirmation_id, a.confirm_high_value ?? false) }
       }
-      case 'track_order': return this.store.track(toolInputs[name].parse(input).order_id)
-      case 'cancel_order': return this.store.cancel(toolInputs[name].parse(input).order_id)
+      case 'track_order': return await this.store.track(toolInputs[name].parse(input).order_id)
+      case 'cancel_order': return await this.store.cancel(toolInputs[name].parse(input).order_id)
     }
   }
 }

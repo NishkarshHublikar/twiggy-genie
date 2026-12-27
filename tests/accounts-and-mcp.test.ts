@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
-import { mkdtempSync, unlinkSync, rmdirSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -221,7 +221,7 @@ test('remote Streamable HTTP MCP enforces Bearer eval token contract and isolate
   }
 })
 
-test('legacy single-workspace SQLite database migrates cleanly to demo user', () => {
+test('legacy single-workspace SQLite database migrates cleanly to demo user', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'twiggy-migrate-'))
   const path = join(dir, 'legacy.sqlite')
   const legacy = new DatabaseSync(path)
@@ -238,14 +238,13 @@ test('legacy single-workspace SQLite database migrates cleanly to demo user', ()
   legacy.close()
   const store = new DemoStore(readCatalogue(), path)
   try {
-    const state = store.state()
+    const state = await store.state()
     assert.equal(state.version, 3)
     assert.equal(state.cart.items[0].dishId, 'D0001')
     assert.equal(state.cart.items[0].quantity, 2)
     assert.equal(state.profile.budget, 750)
   } finally {
     store.close()
-    unlinkSync(path)
-    rmdirSync(dir)
+    rmSync(dir, { recursive: true, force: true })
   }
 })

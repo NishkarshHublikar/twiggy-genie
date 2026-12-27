@@ -10,7 +10,7 @@ export function createMcpServer(tools: CommerceTools, serverName = 'twiggy-genie
       outputSchema: toolOutputs[name],
     }, async (args: unknown) => {
       try {
-        const result = toolOutputs[name].parse(tools.call(name, args))
+        const result = toolOutputs[name].parse(await tools.call(name, args))
         return { content: [{ type: 'text' as const, text: JSON.stringify(result) }], structuredContent: result }
       } catch (error) {
         return { isError: true, content: [{ type: 'text' as const, text: error instanceof Error ? error.message : 'Operation failed.' }] }

@@ -25,11 +25,11 @@ test('model turns use MCP tools and wait for an explicit order confirmation', as
     const events = []
     for await (const event of runModelGenie('Order a dosa', catalogue, store, mcp, model)) events.push(event)
     assert.ok(events.some((event) => event.type === 'tool' && event.step.name === 'preview_order'))
-    assert.equal(store.orders().length, 0)
-    assert.equal(store.state().cart.items.length, 1)
+    assert.equal((await store.orders()).length, 0)
+    assert.equal((await store.state()).cart.items.length, 1)
     for await (const _event of runModelGenie('yes', catalogue, store, mcp, model)) { /* consume */ }
-    assert.equal(store.orders().length, 1)
-    assert.equal(store.state().cart.items.length, 0)
+    assert.equal((await store.orders()).length, 1)
+    assert.equal((await store.state()).cart.items.length, 0)
   } finally { await mcp.close(); store.close() }
 })
 
@@ -45,7 +45,7 @@ test('model text can stream without creating an order', async () => {
     const events = []
     for await (const event of runModelGenie('Something nice', catalogue, store, mcp, model)) events.push(event)
     assert.ok(events.some((event) => event.type === 'delta'))
-    assert.equal(store.orders().length, 0)
+    assert.equal((await store.orders()).length, 0)
   } finally { await mcp.close(); store.close() }
 })
 
@@ -69,7 +69,7 @@ test('model cannot preview a cart above the requested budget', async () => {
     const events = []
     for await (const event of runModelGenie('Order dosa under 200', catalogue, store, mcp, model)) events.push(event)
     assert.ok(!events.some((event) => event.type === 'tool' && event.step.name === 'preview_order'))
-    assert.equal(store.orders().length, 0)
+    assert.equal((await store.orders()).length, 0)
     const replies = []
     let editRound = 0
     for await (const event of runModelGenie('make it two', catalogue, store, mcp, async function* () {
@@ -109,7 +109,7 @@ test('model checks requested delivery time, allergens and spice before preview',
         }
       })) events.push(event)
       assert.ok(!events.some((event) => event.type === 'tool' && event.step.name === 'preview_order'), message)
-      assert.equal(store.orders().length, 0)
+      assert.equal((await store.orders()).length, 0)
     } finally { await mcp.close(); store.close() }
   }
 })

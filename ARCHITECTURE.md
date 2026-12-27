@@ -23,7 +23,8 @@ Local MCP clients (stdio)
    - Fees: ₹29 delivery fee + ₹5 platform fee.
    - Enforces open restaurants (`is_open: true`), single-restaurant carts, strict diet checks (`veg`, `jain`, `eggetarian`, `nonveg`), allergen blocking, cross-city delivery mismatch guards, and high-value (>₹2,000) double confirmation.
 
-2. **Accounts, sessions & per-user SQLite store (`apps/api/src/auth.ts`, `apps/api/src/store.ts`)**
+2. **Accounts, sessions & persistent libSQL / Turso store (`apps/api/src/auth.ts`, `apps/api/src/store.ts`)**
+   - Uses `@libsql/client` for a single schema across **Turso Cloud** (`TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` in production), local SQLite file (`.local/twiggy.sqlite`), and `:memory:` (tests/evals).
    - Passwords hashed with Node `crypto.scryptSync` + per-user random salt and verified with `crypto.timingSafeEqual`.
    - Raw session (`twg_s_...`) and evaluation (`twg_eval_...`) tokens are never stored; only SHA-256 hashes live in SQLite (`sessions`, `eval_tokens`).
    - All state (`user_state`, `user_confirmations`, `user_orders`, `user_conversations`) is strictly keyed by `user_id` with foreign-key cascading.

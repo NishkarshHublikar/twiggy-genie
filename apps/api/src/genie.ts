@@ -8,14 +8,14 @@ import { cityCentres, deliveryEta } from '../../../packages/shared/src/commerce.
 const foods = ['prawn', 'paneer', 'dosa', 'biryani', 'noodles', 'rice', 'curry', 'thali', 'roti', 'samosa', 'idli', 'pasta', 'pizza', 'upma', 'chicken', 'dal', 'chaat', 'egg', 'fried', 'salad', 'khichdi']
 const numbers: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 }
 
-export function runGenie(message: string, catalogue: Catalogue, store: CommerceStore, tools: CommerceTools): ChatMessage {
-  const conversation = store.conversation<Conversation>({ messages: [] })
+export async function runGenie(message: string, catalogue: Catalogue, store: CommerceStore, tools: CommerceTools): Promise<ChatMessage> {
+  const conversation = await store.conversation<Conversation>({ messages: [] })
   const steps: ToolStep[] = []
-  const call = (name: ToolName, input: unknown) => {
+  const call = async (name: ToolName, input: unknown) => {
     if (name === 'preview_order' || name === 'place_order') {
       const constraints = conversation.constraints
       if (constraints) {
-        const { cart, profile } = store.state()
+        const { cart, profile } = await store.state()
         const preview = previewCart(cart, catalogue, profile)
         const dishes = cart.items.map((item) => catalogue.dishes.find((d) => d.id === item.dishId)!)
         if (preview.total > constraints.maxTotal || (constraints.maxEta && preview.etaMinutes > constraints.maxEta) ||
@@ -27,7 +27,7 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
       }
     }
     if (steps.length >= 8) throw new Error('This request needs too many steps. Please narrow it down.')
-    const result = tools.call(name, input)
+    const result = await tools.call(name, input)
     steps.push({ name, detail: JSON.stringify(input) })
     return result
   }
@@ -42,19 +42,19 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
     const yes = /^(yes|y|confirm|go ahead|place (it|the order)|sure)[.! ]*$/i.test(text)
     if (yes && conversation.pendingConfirmation) {
       if (conversation.awaitingExtra) {
-        const result = call('place_order', { confirmation_id: conversation.pendingConfirmation, confirm_high_value: true })
+        const result = await call('place_order', { confirmation_id: conversation.pendingConfirmation, confirm_high_value: true })
         const order = result.order as { id: string; total: number }
         reply = `Demo order ${order.id} placed for ₹${order.total}.`
         conversation.pendingConfirmation = undefined
         conversation.awaitingExtra = false
         conversation.constraints = undefined
       } else {
-        const current = call('view_cart', {}).preview as CartPreview | null
+        const current = (await call('view_cart', {})).preview as CartPreview | null
         if (current?.needsExtraConfirmation) {
           conversation.awaitingExtra = true
           reply = 'The total is above ₹2,000. Please confirm once more by saying yes.'
         } else {
-          const result = call('place_order', { confirmation_id: conversation.pendingConfirmation })
+          const result = await call('place_order', { confirmation_id: conversation.pendingConfirmation })
           const order = result.order as { id: string; total: number }
           reply = `Demo order ${order.id} placed for ₹${order.total}.`
           conversation.pendingConfirmation = undefined
@@ -62,38 +62,38 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
         }
       }
     } else if (/\b(track|status)\b/.test(lower)) {
-      const id = lower.match(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/)?.[0] ?? store.orders()[0]?.id
+      const id = lower.match(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/)?.[0] ?? (await store.orders())[0]?.id
       if (!id) reply = 'There are no demo orders to track yet.'
       else {
-        const result = call('track_order', { order_id: id })
+        const result = await call('track_order', { order_id: id })
         reply = `Order ${id} is ${String(result.status).replaceAll('_', ' ').toLowerCase()}.`
       }
     } else if (/\bcancel\b/.test(lower)) {
-      const id = lower.match(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/)?.[0] ?? store.orders()[0]?.id
+      const id = lower.match(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/)?.[0] ?? (await store.orders())[0]?.id
       if (!id) reply = 'There are no demo orders to cancel.'
-      else { call('cancel_order', { order_id: id }); reply = `Order ${id} was cancelled.` }
+      else { await call('cancel_order', { order_id: id }); reply = `Order ${id} was cancelled.` }
     } else if (/\b(clear|empty)\b.*\bcart\b/.test(lower)) {
-      const cart = call('view_cart', {}).cart as Cart
-      for (const item of cart.items) call('add_to_cart', { dish_id: item.dishId, quantity: 0, mode: 'set' })
+      const cart = (await call('view_cart', {})).cart as Cart
+      for (const item of cart.items) await call('add_to_cart', { dish_id: item.dishId, quantity: 0, mode: 'set' })
       conversation.pendingConfirmation = undefined
       conversation.awaitingExtra = false
       conversation.constraints = undefined
       reply = 'Your cart is empty.'
     } else if (/\b(show|view|review|preview)\b.*\bcart\b|^cart$/.test(lower)) {
-      const result = call('view_cart', {})
+      const result = await call('view_cart', {})
       reply = result.preview ? `Your cart total is ₹${(result.preview as CartPreview).total}.` : 'Your cart is empty.'
     } else if (/\b(best|recommend|suggest|recommendation)\b/.test(lower) && /\b(dish|food|meal|have|eat|veg|nonveg|biryani)\b/.test(lower)) {
-      const profile = store.state().profile
+      const profile = (await store.state()).profile
       const city = Object.keys(cityCentres).find((name) => lower.includes(name.toLowerCase())) ?? profile.city
       const nonveg = /\b(non[ -]?veg|non[ -]?vegetarian|nonveg)\b/.test(lower)
       if (nonveg && (profile.diet === 'veg' || profile.diet === 'jain' || profile.diet === 'eggetarian')) {
         reply = 'Your saved diet excludes non-vegetarian dishes. Update your food profile if you want non-vegetarian recommendations.'
       } else {
-        const search = call('search_restaurants', { city, max_price: profile.budget, veg: nonveg ? false : undefined })
+        const search = await call('search_restaurants', { city, max_price: profile.budget, veg: nonveg ? false : undefined })
         const restaurants = search.restaurants as { id: string; name: string }[]
         const options: { dish: Dish; restaurant: string }[] = []
         for (const restaurant of restaurants.slice(0, 4)) {
-          const menu = call('get_menu', { restaurant_id: restaurant.id })
+          const menu = await call('get_menu', { restaurant_id: restaurant.id })
           for (const dish of menu.dishes as Dish[]) {
             if ((!nonveg || dish.veg_type === 'nonveg') && dish.price + 34 <= profile.budget) {
               options.push({ dish, restaurant: restaurant.name })
@@ -105,8 +105,8 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
         reply = best ? `I recommend ${best.dish.name} from ${best.restaurant} in ${city}. It is rated ${best.dish.rating}/5 and costs ₹${best.dish.price} before fees.` :
           `I could not find a matching dish in ${city} within your current preferences and budget.`
       }
-    } else if (/\b(order|checkout|check out)\b/.test(lower) && /\b(confirm|preview|review|place)\b/.test(lower) && store.state().cart.items.length && !foods.some((f) => lower.includes(f))) {
-      const result = call('preview_order', {})
+    } else if (/\b(order|checkout|check out)\b/.test(lower) && /\b(confirm|preview|review|place)\b/.test(lower) && (await store.state()).cart.items.length && !foods.some((f) => lower.includes(f))) {
+      const result = await call('preview_order', {})
       const preview = result.preview as CartPreview
       conversation.pendingConfirmation = String(result.confirmation_id)
       conversation.awaitingExtra = false
@@ -125,15 +125,15 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
       const previous = catalogue.dishes.find((d) => d.id === conversation.lastDishId)
       const namedRestaurant = lower.match(/\bfrom\s+([a-z0-9][a-z0-9 &'-]{2,40}?)(?:\s*,|\s+please|\s+under|\s+for|\s+whatever|$)/i)?.[1]?.trim()
       if (namedRestaurant && !foods.some((f) => new RegExp(`\\b${f}\\b`).test(namedRestaurant)) && !cuisine && !generic && !swap) {
-        const profile = store.state().profile
+        const profile = (await store.state()).profile
         const city = Object.keys(cityCentres).find((name) => lower.includes(name.toLowerCase())) ?? profile.city
-        const search = call('search_restaurants', { city, query: namedRestaurant })
+        const search = await call('search_restaurants', { city, query: namedRestaurant })
         const matches = search.restaurants as { id: string; name: string }[]
         const exact = matches.find((r) => r.name.toLowerCase() === namedRestaurant.toLowerCase()) ?? matches[0]
         if (!exact) {
           reply = `I could not find ${namedRestaurant} among open restaurants in ${city}. Would you like another restaurant or dish?`
         } else {
-          const menu = call('get_menu', { restaurant_id: exact.id })
+          const menu = await call('get_menu', { restaurant_id: exact.id })
           const safeDishes = (menu.dishes as Dish[])
             .filter((d) => !dishRestriction(d, profile) && d.price + 34 <= profile.budget)
             .sort((a, b) => b.rating - a.rating || a.price - b.price)
@@ -141,8 +141,8 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
           if (!chosen) {
             reply = `I could not find a dish at ${exact.name} matching your diet, allergen and budget preferences.`
           } else {
-            call('add_to_cart', { dish_id: chosen.id, quantity: 1, mode: 'set' })
-            const result = call('preview_order', {})
+            await call('add_to_cart', { dish_id: chosen.id, quantity: 1, mode: 'set' })
+            const result = await call('preview_order', {})
             const preview = result.preview as CartPreview
             conversation.lastDishId = chosen.id
             conversation.pendingConfirmation = String(result.confirmation_id)
@@ -152,8 +152,8 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
         }
       } else if (quantityMatch && !food && previous && !swap) {
         const quantity = Number(quantityMatch[1]) || numbers[quantityMatch[1]]
-        call('add_to_cart', { dish_id: previous.id, quantity, mode: 'set' })
-        const result = call('preview_order', {})
+        await call('add_to_cart', { dish_id: previous.id, quantity, mode: 'set' })
+        const result = await call('preview_order', {})
         const preview = result.preview as CartPreview
         conversation.pendingConfirmation = String(result.confirmation_id)
         conversation.awaitingExtra = false
@@ -171,7 +171,7 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
           conversation.pendingRequest = request
           reply = 'Which dish or food type should I look for?'
         } else {
-          const profile: FoodProfile = store.state().profile
+          const profile: FoodProfile = (await store.state()).profile
           const prior = swap ? conversation.constraints : undefined
           const explicitBudget = requestLower.match(/(?:under|below|budget(?: of)?|less than|max(?:imum)?)\s*(?:₹|rs\.?|inr)?\s*(\d+)(?!\d|\s*min)/)?.[1]
           const budget = Number(explicitBudget ?? prior?.maxTotal ?? profile.budget)
@@ -192,7 +192,7 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
             .replace(/(?:allergic to|without|no)\s+\w+/g, '')))
           conversation.constraints = { maxTotal: budget, excluded, veg, jain: /\bjain\b/.test(requestLower),
             maxEta: eta, spicy: /\bspicy\b/.test(requestLower) && !swap }
-          const search = call('search_restaurants', { city, max_price: budget, max_eta: eta || undefined, veg, cuisine })
+          const search = await call('search_restaurants', { city, max_price: budget, max_eta: eta || undefined, veg, cuisine })
           const restaurants = search.restaurants as { id: string }[]
           let candidates: Dish[] = []
           const relevant = restaurants.filter((r) => catalogue.dishes.some((d) =>
@@ -206,7 +206,7 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
               cityCentres[profile.city] ?? cityCentres[catalogue.restaurants.find((item) => item.id === r.id)!.city]) <= eta) &&
             (d.price * count + 34 <= budget || (!explicitBudget && d.price * count + 34 > 2000))))
           for (const restaurant of relevant.slice(0, 4)) {
-            const menu = call('get_menu', { restaurant_id: restaurant.id })
+            const menu = await call('get_menu', { restaurant_id: restaurant.id })
             candidates.push(...(menu.dishes as Dish[]).filter((d) => !target || d.name.toLowerCase().includes(target)))
           }
           candidates = candidates.filter((d) => {
@@ -225,16 +225,16 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
           if (!chosen) {
             reply = 'I could not find a matching dish within those constraints. Would you like to change the food type or budget?'
           } else {
-            const cart = store.state().cart
+            const cart = (await store.state()).cart
             if (cart.restaurantId && cart.restaurantId !== chosen.restaurant_id) {
               reply = 'Your cart contains another restaurant. Please clear it first if you want to switch.'
             } else {
               const quantity = swap && previous ? cart.items.find((i) => i.dishId === previous.id)?.quantity ?? 1 : 1
               const finalCount = requestedQuantity ? count : quantity
               if (!explicitBudget && chosen.price * finalCount + 34 > 2000) conversation.constraints.maxTotal = chosen.price * finalCount + 34
-              if (swap && previous) call('add_to_cart', { dish_id: previous.id, quantity: 0, mode: 'set' })
-              call('add_to_cart', { dish_id: chosen.id, quantity: finalCount, mode: 'set' })
-              const result = call('preview_order', {})
+              if (swap && previous) await call('add_to_cart', { dish_id: previous.id, quantity: 0, mode: 'set' })
+              await call('add_to_cart', { dish_id: chosen.id, quantity: finalCount, mode: 'set' })
+              const result = await call('preview_order', {})
               const preview = result.preview as CartPreview
               conversation.lastDishId = chosen.id
               conversation.pendingConfirmation = String(result.confirmation_id)
@@ -252,6 +252,6 @@ export function runGenie(message: string, catalogue: Catalogue, store: CommerceS
     conversation.awaitingExtra = false
   }
   conversation.messages.push({ role: 'user', text }, { role: 'genie', text: reply, steps })
-  store.saveConversation(conversation)
+  await store.saveConversation(conversation)
   return conversation.messages.at(-1)!
 }

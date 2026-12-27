@@ -10,12 +10,16 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: GENIE_PROVIDER
-        value: rules
+        value: gemini
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
       - key: GEMINI_API_KEY
         sync: false
       - key: EVAL_TOKEN_SECRET
         generateValue: true
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: TWIGGY_DEMO_DB
         value: /tmp/twiggy.sqlite

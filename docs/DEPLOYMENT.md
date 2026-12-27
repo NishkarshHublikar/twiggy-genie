@@ -19,12 +19,25 @@ Because it uses Node's built-in `node:sqlite`, `node:http`, and `crypto.scryptSy
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `PORT` | No (default `3001`) | HTTP port |
-| `TWIGGY_DEMO_DB` | Recommended | Path to SQLite database file (mount on a persistent volume in production) |
-| `GENIE_PROVIDER` | No (`rules` or `gemini`) | `gemini` enables live Gemini function calling; `rules` uses the zero-cost local engine |
+| `HOST` | No (default `0.0.0.0`) | Bind address |
+| `TURSO_DATABASE_URL` | **Recommended (prod)** | Turso Cloud libSQL URL (e.g. `libsql://twiggy-genie-you.turso.io`). When set, all users, sessions, profiles, carts, orders, and Genie conversations persist in Turso Cloud across restarts and deploys. |
+| `TURSO_AUTH_TOKEN` | **Recommended (prod)** | Turso Cloud database auth token |
+| `TWIGGY_DEMO_DB` | Local fallback | SQLite file path when `TURSO_DATABASE_URL` is not set (default `.local/twiggy.sqlite`; `/tmp/twiggy.sqlite` on Render if Turso is not configured) |
+| `GENIE_PROVIDER` | No (`gemini` in `render.yaml`) | `gemini` enables live Gemini function calling; `rules` uses the zero-cost local engine |
 | `GEMINI_API_KEY` | If `gemini` | Google AI Studio API key |
 | `GEMINI_MODEL` | No | Default `gemini-3.5-flash-lite` |
 | `EVAL_TOKEN_SECRET` | Recommended | Secret header (`X-Eval-Secret`) allowing automated evaluators to mint isolated Bearer tokens via `POST /api/eval/token` |
 | `ALLOW_PUBLIC_EVAL_TOKENS` | No (`false`) | Allow unauthenticated creation of ephemeral eval tokens only in disposable sandboxes |
+
+## Persistent storage with Turso Cloud (free, recommended for Render)
+
+1. Sign up free at https://turso.tech (no credit card required, 5 GB free).
+2. Create a database named `twiggy-genie`.
+3. Copy its **Database URL** (`libsql://...`) and generate a **Read/Write Auth Token**.
+4. In Render → **twiggy-genie** service → **Environment**, set:
+   - `TURSO_DATABASE_URL` = your `libsql://...` URL
+   - `TURSO_AUTH_TOKEN` = your auth token
+5. Click **Save, rebuild, and deploy**. The server automatically initializes all tables on startup and logs `Twiggy storage mode: turso`.
 
 ## One-step Render deployment
 

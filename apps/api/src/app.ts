@@ -86,16 +86,16 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
     }
   }
 
-  function resolveAuth(request: IncomingMessage): AuthResult {
+  async function resolveAuth(request: IncomingMessage): Promise<AuthResult> {
     const bearer = extractBearerToken(request.headers.authorization)
     if (bearer) {
-      const resolved = store.resolveAuthToken(bearer)
+      const resolved = await store.resolveAuthToken(bearer)
       if (!resolved) return { kind: 'invalid' }
       return { kind: 'authenticated', user: resolved.user, token: bearer, authKind: resolved.kind }
     }
     const cookie = parseCookie(request.headers.cookie, SESSION_COOKIE)
     if (cookie) {
-      const user = store.verifySession(cookie)
+      const user = await store.verifySession(cookie)
       if (user) return { kind: 'authenticated', user, token: cookie, authKind: 'session' }
     }
     return { kind: 'none' }
@@ -126,7 +126,7 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
         })
         return response.end()
       }
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind !== 'authenticated') {
         return unauthorized(auth.kind === 'invalid' ? 'Invalid, expired, or revoked token.' : 'Bearer token or session required for MCP.')
       }
@@ -142,8 +142,8 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
         const email = validateEmail(input.email)
         const password = validatePassword(input.password)
         const profile = input.profile ? sanitizeProfileInput(input.profile) : defaultProfile()
-        const user = store.createUser({ email, name, passwordHash: hashPassword(password), profile })
-        const session = store.createSession(user.id)
+        const user = await store.createUser({ email, name, passwordHash: hashPassword(password), profile })
+        const session = await store.createSession(user.id)
         const cookie = buildSessionCookie(session.token, Math.floor(SESSION_TTL_MS / 1000), isSecureRequest(request.headers))
         return send(201, { user, token: session.token, expires_at: session.expiresAt, profile }, { 'Set-Cookie': cookie })
       } catch (error) {
@@ -157,40 +157,40 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
         const input = await readBody(request) as { email?: unknown; password?: unknown }
         const email = validateEmail(input.email)
         const password = typeof input.password === 'string' ? input.password : ''
-        const found = store.findUserByEmail(email)
+        const found = await store.findUserByEmail(email)
         if (!found || found.isEval || !verifyPassword(password, found.passwordHash)) {
           return send(401, { error: 'Invalid email or password.' })
         }
-        const session = store.createSession(found.id)
+        const session = await store.createSession(found.id)
         const cookie = buildSessionCookie(session.token, Math.floor(SESSION_TTL_MS / 1000), isSecureRequest(request.headers))
         const { passwordHash: _hash, ...user } = found
-        return send(200, { user, token: session.token, expires_at: session.expiresAt, profile: store.state(user.id).profile }, { 'Set-Cookie': cookie })
+        return send(200, { user, token: session.token, expires_at: session.expiresAt, profile: (await store.state(user.id)).profile }, { 'Set-Cookie': cookie })
       } catch (error) {
         return send(400, { error: error instanceof Error ? error.message : 'Unable to sign in.' })
       }
     }
 
     if (url.pathname === '/api/auth/logout' && request.method === 'POST') {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind === 'authenticated') {
-        if (auth.authKind === 'session') store.revokeSession(auth.token)
-        else store.revokeEvalToken(auth.token)
+        if (auth.authKind === 'session') await store.revokeSession(auth.token)
+        else await store.revokeEvalToken(auth.token)
       }
       const cleared = buildSessionCookie('', 0, isSecureRequest(request.headers))
       return send(200, { ok: true }, { 'Set-Cookie': cleared })
     }
 
     if (url.pathname === '/api/auth/me' && request.method === 'GET') {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind !== 'authenticated') return unauthorized()
-      return send(200, { user: auth.user, auth_kind: auth.authKind, profile: store.state(auth.user.id).profile })
+      return send(200, { user: auth.user, auth_kind: auth.authKind, profile: (await store.state(auth.user.id)).profile })
     }
 
     // Evaluation token contract for automated MCP & API testing
     if (url.pathname === '/api/eval/token' && request.method === 'POST') {
       try {
         const input = await readBody(request) as { label?: unknown; fresh?: unknown; name?: unknown; profile?: unknown }
-        const auth = resolveAuth(request)
+        const auth = await resolveAuth(request)
         const evalSecret = process.env.EVAL_TOKEN_SECRET
         const headerSecret = typeof request.headers['x-eval-secret'] === 'string' ? request.headers['x-eval-secret'] : undefined
         const bearer = extractBearerToken(request.headers.authorization) ?? undefined
@@ -206,12 +206,12 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
         if (shouldCreateFresh) {
           const email = `eval-${Date.now()}-${Math.random().toString(36).slice(2, 10)}@eval.twiggy.local`
           const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim().slice(0, 80) : `Eval (${label})`
-          const evalUser = store.createUser({ email, name, passwordHash: 'disabled', isEval: true, profile: initialProfile })
+          const evalUser = await store.createUser({ email, name, passwordHash: 'disabled', isEval: true, profile: initialProfile })
           userId = evalUser.id
         } else {
           userId = auth.user.id
         }
-        const issued = store.createEvalToken(userId, label, EVAL_TOKEN_TTL_MS)
+        const issued = await store.createEvalToken(userId, label, EVAL_TOKEN_TTL_MS)
         return send(201, {
           token: issued.token,
           token_type: 'Bearer',
@@ -219,7 +219,7 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
           label: issued.label,
           user_id: userId,
           mcp_url: mcpUrlFor(request),
-          profile: store.state(userId).profile,
+          profile: (await store.state(userId)).profile,
         })
       } catch (error) {
         return send(400, { error: error instanceof Error ? error.message : 'Unable to issue evaluation token.' })
@@ -229,63 +229,63 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
     if (url.pathname === '/api/eval/token' && request.method === 'DELETE') {
       const bearer = extractBearerToken(request.headers.authorization)
       if (!bearer || !bearer.startsWith('twg_eval_')) return unauthorized('Provide an evaluation Bearer token to revoke.')
-      const revoked = store.revokeEvalToken(bearer)
+      const revoked = await store.revokeEvalToken(bearer)
       return send(revoked ? 200 : 404, { revoked })
     }
 
     // Authenticated per-user REST API
     if (url.pathname === '/api/profile') {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind !== 'authenticated') return unauthorized()
       const userStore = store.forUser(auth.user.id)
-      if (request.method === 'GET') return send(200, { profile: userStore.state().profile })
+      if (request.method === 'GET') return send(200, { profile: (await userStore.state()).profile })
       if (request.method === 'POST' || request.method === 'PUT') {
         try {
-          const profile = sanitizeProfileInput(await readBody(request), userStore.state().profile)
-          return send(200, { profile: userStore.updateProfile(profile) })
+          const profile = sanitizeProfileInput(await readBody(request), (await userStore.state()).profile)
+          return send(200, { profile: await userStore.updateProfile(profile) })
         } catch (error) { return send(400, { error: error instanceof Error ? error.message : 'Unable to save profile.' }) }
       }
       return send(405, { error: 'Method not allowed' })
     }
 
     if (url.pathname === '/api/cart') {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind !== 'authenticated') return unauthorized()
       const userStore = store.forUser(auth.user.id)
       if (request.method === 'GET') {
-        const { cart, profile } = userStore.state()
+        const { cart, profile } = await userStore.state()
         return send(200, { cart, preview: cart.items.length ? previewCart(cart, catalogue, profile) : null })
       }
-      if (request.method === 'DELETE') return send(200, { cart: userStore.clearCart() })
+      if (request.method === 'DELETE') return send(200, { cart: await userStore.clearCart() })
       return send(405, { error: 'Method not allowed' })
     }
 
     if (url.pathname === '/api/cart/items' && request.method === 'POST') {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind !== 'authenticated') return unauthorized()
       const userTools = new CommerceTools(catalogue, store.forUser(auth.user.id))
       try {
-        return send(200, userTools.call('add_to_cart', await readBody(request)))
+        return send(200, await userTools.call('add_to_cart', await readBody(request)))
       } catch (error) { return send(400, { error: error instanceof Error ? error.message : 'Unable to update cart.' }) }
     }
 
     if (url.pathname === '/api/orders/preview' && request.method === 'POST') {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind !== 'authenticated') return unauthorized()
-      try { return send(200, store.forUser(auth.user.id).preview()) }
+      try { return send(200, await store.forUser(auth.user.id).preview()) }
       catch (error) { return send(400, { error: error instanceof Error ? error.message : 'Unable to preview order.' }) }
     }
 
     if (url.pathname === '/api/orders') {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind !== 'authenticated') return unauthorized()
       const userStore = store.forUser(auth.user.id)
-      if (request.method === 'GET') return send(200, { orders: userStore.orders() })
+      if (request.method === 'GET') return send(200, { orders: await userStore.orders() })
       if (request.method === 'POST') {
         try {
           const input = await readBody(request) as { confirmation_id?: unknown; confirm_high_value?: unknown }
           if (typeof input.confirmation_id !== 'string') return send(400, { error: 'confirmation_id is required.' })
-          const order = userStore.place(input.confirmation_id, Boolean(input.confirm_high_value))
+          const order = await userStore.place(input.confirmation_id, Boolean(input.confirm_high_value))
           return send(201, { order })
         } catch (error) { return send(400, { error: error instanceof Error ? error.message : 'Unable to place order.' }) }
       }
@@ -294,9 +294,9 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
 
     const orderCancelMatch = url.pathname.match(/^\/api\/orders\/([^/]+)\/cancel$/)
     if (orderCancelMatch && request.method === 'POST') {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind !== 'authenticated') return unauthorized()
-      try { return send(200, store.forUser(auth.user.id).cancel(orderCancelMatch[1])) }
+      try { return send(200, await store.forUser(auth.user.id).cancel(orderCancelMatch[1])) }
       catch (error) {
         const message = error instanceof Error ? error.message : 'Unable to cancel order.'
         return send(message === 'Order not found.' ? 404 : 400, { error: message })
@@ -305,9 +305,9 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
 
     const orderMatch = url.pathname.match(/^\/api\/orders\/([^/]+)$/)
     if (orderMatch && request.method === 'GET') {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind !== 'authenticated') return unauthorized()
-      try { return send(200, store.forUser(auth.user.id).track(orderMatch[1])) }
+      try { return send(200, await store.forUser(auth.user.id).track(orderMatch[1])) }
       catch (error) {
         const message = error instanceof Error ? error.message : 'Order not found.'
         return send(message === 'Order not found.' ? 404 : 400, { error: message })
@@ -317,7 +317,7 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
     // Scoped workspace endpoints (/api/demo/*): automatically isolate signed-in users,
     // fall back to the shared demo workspace when unauthenticated.
     if (url.pathname.startsWith('/api/demo/')) {
-      const auth = resolveAuth(request)
+      const auth = await resolveAuth(request)
       if (auth.kind === 'invalid') return unauthorized('Invalid, expired, or revoked token.')
       const userId = auth.kind === 'authenticated' ? auth.user.id : DEMO_USER_ID
       const userStore = store.forUser(userId)
@@ -325,27 +325,27 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
 
       if (url.pathname === '/api/demo/state' && request.method === 'GET') {
         return send(200, {
-          ...userStore.state(),
-          orders: userStore.orders(),
-          conversation: userStore.conversation<Conversation>({ messages: [] }),
+          ...(await userStore.state()),
+          orders: await userStore.orders(),
+          conversation: await userStore.conversation<Conversation>({ messages: [] }),
           provider: process.env.GENIE_PROVIDER === 'gemini' ? 'gemini' : 'rules',
           user: auth.kind === 'authenticated' ? auth.user : null,
           authKind: auth.kind === 'authenticated' ? auth.authKind : 'demo',
           mcpUrl: mcpUrlFor(request),
         })
       }
-      if (url.pathname === '/api/demo/clear' && request.method === 'POST') return send(200, { cart: userStore.clearCart() })
+      if (url.pathname === '/api/demo/clear' && request.method === 'POST') return send(200, { cart: await userStore.clearCart() })
       if (url.pathname === '/api/demo/profile' && request.method === 'POST') {
         try {
-          const profile = sanitizeProfileInput(await readBody(request), userStore.state().profile)
-          return send(200, { profile: userStore.updateProfile(profile) })
+          const profile = sanitizeProfileInput(await readBody(request), (await userStore.state()).profile)
+          return send(200, { profile: await userStore.updateProfile(profile) })
         } catch (error) { return send(400, { error: error instanceof Error ? error.message : 'Unable to save profile.' }) }
       }
       if (url.pathname === '/api/demo/tools' && request.method === 'POST') {
         try {
           const input = await readBody(request) as { name: ToolName; arguments: unknown }
           if (!toolNames.includes(input.name)) return send(400, { error: 'Unknown tool.' })
-          return send(200, userTools.call(input.name, input.arguments ?? {}))
+          return send(200, await userTools.call(input.name, input.arguments ?? {}))
         } catch (error) { return send(400, { error: error instanceof Error ? error.message : 'Tool failed.' }) }
       }
       if (url.pathname === '/api/demo/chat' && request.method === 'POST') {
@@ -367,7 +367,7 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
             } finally { await mcp.close() }
             return response.end()
           }
-          const reply = runGenie(input.message, catalogue, userStore, userTools)
+          const reply = await runGenie(input.message, catalogue, userStore, userTools)
           response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' })
           const event = (data: unknown) => response.write(`data: ${JSON.stringify(data)}\n\n`)
           for (const step of reply.steps ?? []) event({ type: 'tool', step })
@@ -449,5 +449,5 @@ export function createCatalogueServer(databasePath?: string, options?: { webRoot
     return send(404, { error: 'Not found' })
   })
   server.on('close', () => store.close())
-  return server
+  return Object.assign(server, { ready: () => store.init(), storageMode: store.storageMode })
 }

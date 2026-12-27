@@ -1,6 +1,7 @@
-import { DatabaseSync } from 'node:sqlite'
+import { createClient, type Client, type InValue } from '@libsql/client'
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { emptyCart, previewCart, setCartQuantity, cancelDemoOrder, demoOrderStatus, type Cart, type DemoOrder } from '../../../packages/shared/src/cart.ts'
 import { defaultProfile, profileErrors } from '../../../packages/shared/src/profile.ts'
@@ -8,6 +9,8 @@ import type { Catalogue, FoodProfile } from '../../../packages/shared/src/types.
 import { createOpaqueToken, EVAL_TOKEN_TTL_MS, hashToken, SESSION_TTL_MS } from './auth.ts'
 
 export const DEMO_USER_ID = 'demo'
+
+export type StorageMode = 'turso' | 'sqlite-file' | 'memory'
 
 export interface PublicUser {
   id: string
@@ -18,31 +21,70 @@ export interface PublicUser {
 }
 
 export interface CommerceStore {
-  state(): { cart: Cart; profile: FoodProfile; version: number }
-  updateProfile(profile: FoodProfile): FoodProfile
-  setQuantity(dishId: string, quantity: number): Cart
-  clearCart(): Cart
-  preview(now?: number): { confirmation_id: string; expires_at: number; preview: ReturnType<typeof previewCart> }
-  place(confirmationId: string, extraConfirmed: boolean, now?: number): DemoOrder
-  orders(): DemoOrder[]
-  track(id: string, now?: number): { order: DemoOrder; status: ReturnType<typeof demoOrderStatus> }
-  cancel(id: string, now?: number): { order: DemoOrder; status: 'CANCELLED' }
-  conversation<T>(fallback: T): T
-  saveConversation(state: unknown): void
+  state(): Promise<{ cart: Cart; profile: FoodProfile; version: number }>
+  updateProfile(profile: FoodProfile): Promise<FoodProfile>
+  setQuantity(dishId: string, quantity: number): Promise<Cart>
+  clearCart(): Promise<Cart>
+  preview(now?: number): Promise<{ confirmation_id: string; expires_at: number; preview: ReturnType<typeof previewCart> }>
+  place(confirmationId: string, extraConfirmed: boolean, now?: number): Promise<DemoOrder>
+  orders(): Promise<DemoOrder[]>
+  track(id: string, now?: number): Promise<{ order: DemoOrder; status: ReturnType<typeof demoOrderStatus> }>
+  cancel(id: string, now?: number): Promise<{ order: DemoOrder; status: 'CANCELLED' }>
+  conversation<T>(fallback: T): Promise<T>
+  saveConversation(state: unknown): Promise<void>
 }
 
-export class DemoStore implements CommerceStore {
-  private db: DatabaseSync
-  private catalogue: Catalogue
+function resolveDbConfig(explicitPath?: string): { url: string; authToken?: string; mode: StorageMode } {
+  const target = explicitPath ?? process.env.TURSO_DATABASE_URL ?? process.env.TWIGGY_DEMO_DB ?? resolve('.local/twiggy.sqlite')
+  if (target === ':memory:') return { url: ':memory:', mode: 'memory' }
+  if (/^(libsql|https?|wss?):\/\//i.test(target)) {
+    const authToken = process.env.TURSO_AUTH_TOKEN || undefined
+    return { url: target, authToken, mode: 'turso' }
+  }
+  const filePath = target.startsWith('file:') ? target : pathToFileURL(resolve(target)).href
+  if (!target.startsWith('file:')) mkdirSync(dirname(resolve(target)), { recursive: true })
+  return { url: filePath, mode: 'sqlite-file' }
+}
 
-  constructor(catalogue: Catalogue, path = process.env.TWIGGY_DEMO_DB ?? resolve('.local/twiggy.sqlite')) {
+type SqlRow = Record<string, unknown>
+
+export class DemoStore implements CommerceStore {
+  private client: Client
+  private catalogue: Catalogue
+  private initPromise: Promise<void> | null = null
+  readonly storageMode: StorageMode
+
+  constructor(catalogue: Catalogue, path?: string) {
     this.catalogue = catalogue
-    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
-    this.db = new DatabaseSync(path)
-    if (path !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL;')
-    this.db.exec(`
-      PRAGMA busy_timeout = 5000;
-      PRAGMA foreign_keys = ON;
+    const config = resolveDbConfig(path)
+    this.storageMode = config.mode
+    this.client = createClient({
+      url: config.url,
+      ...(config.authToken ? { authToken: config.authToken } : {}),
+    })
+  }
+
+  init(): Promise<void> {
+    if (!this.initPromise) {
+      this.initPromise = this.initializeSchema().catch((error) => {
+        this.initPromise = null
+        throw error
+      })
+    }
+    return this.initPromise
+  }
+
+  private async ready() {
+    await this.init()
+  }
+
+  private async initializeSchema() {
+    if (this.storageMode === 'sqlite-file') {
+      await this.client.execute('PRAGMA journal_mode = WAL;')
+      await this.client.execute('PRAGMA busy_timeout = 5000;')
+    }
+    await this.client.execute('PRAGMA foreign_keys = ON;')
+    await this.client.executeMultiple(`
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
         email TEXT UNIQUE NOT NULL,
@@ -88,58 +130,84 @@ export class DemoStore implements CommerceStore {
         state TEXT NOT NULL
       );
     `)
-    this.db.prepare('INSERT OR IGNORE INTO users (id, email, name, password_hash, is_eval, created_at) VALUES (?, ?, ?, ?, 0, ?)')
-      .run(DEMO_USER_ID, 'demo@twiggy.local', 'Demo Workspace', 'disabled', Date.now())
-    this.migrateLegacyDemo()
-    this.ensureUserState(DEMO_USER_ID)
+    await this.client.execute({
+      sql: 'INSERT OR IGNORE INTO users (id, email, name, password_hash, is_eval, created_at) VALUES (?, ?, ?, ?, 0, ?)',
+      args: [DEMO_USER_ID, 'demo@twiggy.local', 'Demo Workspace', 'disabled', Date.now()],
+    })
+    if (this.storageMode !== 'turso') {
+      await this.migrateLegacyDemo()
+    }
+    await this.ensureUserStateRaw(DEMO_USER_ID)
   }
 
-  private migrateLegacyDemo() {
-    const hasLegacy = this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'demo_state'").get()
+  private async queryOne(sql: string, args: InValue[] = []): Promise<SqlRow | null> {
+    const result = await this.client.execute({ sql, args })
+    return result.rows.length ? result.rows[0] as unknown as SqlRow : null
+  }
+
+  private async queryAll(sql: string, args: InValue[] = []): Promise<SqlRow[]> {
+    const result = await this.client.execute({ sql, args })
+    return result.rows as unknown as SqlRow[]
+  }
+
+  private async migrateLegacyDemo() {
+    const hasLegacy = await this.queryOne("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'demo_state'")
     if (!hasLegacy) return
-    const existing = this.db.prepare('SELECT user_id FROM user_state WHERE user_id = ?').get(DEMO_USER_ID)
+    const existing = await this.queryOne('SELECT user_id FROM user_state WHERE user_id = ?', [DEMO_USER_ID])
     if (existing) return
-    const legacyState = this.db.prepare('SELECT cart, profile, version FROM demo_state WHERE id = 1').get()
+    const legacyState = await this.queryOne('SELECT cart, profile, version FROM demo_state WHERE id = 1')
     if (legacyState) {
-      this.db.prepare('INSERT OR IGNORE INTO user_state (user_id, cart, profile, version) VALUES (?, ?, ?, ?)')
-        .run(DEMO_USER_ID, String(legacyState.cart), String(legacyState.profile), Number(legacyState.version))
+      await this.client.execute({
+        sql: 'INSERT OR IGNORE INTO user_state (user_id, cart, profile, version) VALUES (?, ?, ?, ?)',
+        args: [DEMO_USER_ID, String(legacyState.cart), String(legacyState.profile), Number(legacyState.version)],
+      })
     }
-    const hasConfirmations = this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'confirmations'").get()
+    const hasConfirmations = await this.queryOne("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'confirmations'")
     if (hasConfirmations) {
-      const rows = this.db.prepare('SELECT id, cart_version, expires_at, used_at FROM confirmations').all()
-      const insert = this.db.prepare('INSERT OR IGNORE INTO user_confirmations (id, user_id, cart_version, expires_at, used_at) VALUES (?, ?, ?, ?, ?)')
+      const rows = await this.queryAll('SELECT id, cart_version, expires_at, used_at FROM confirmations')
       for (const row of rows) {
-        insert.run(String(row.id), DEMO_USER_ID, Number(row.cart_version), Number(row.expires_at), row.used_at === null ? null : Number(row.used_at))
+        await this.client.execute({
+          sql: 'INSERT OR IGNORE INTO user_confirmations (id, user_id, cart_version, expires_at, used_at) VALUES (?, ?, ?, ?, ?)',
+          args: [String(row.id), DEMO_USER_ID, Number(row.cart_version), Number(row.expires_at), row.used_at === null ? null : Number(row.used_at)],
+        })
       }
     }
-    const hasOrders = this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'orders'").get()
+    const hasOrders = await this.queryOne("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'orders'")
     if (hasOrders) {
-      const rows = this.db.prepare('SELECT id, snapshot FROM orders').all()
-      const insert = this.db.prepare('INSERT OR IGNORE INTO user_orders (id, user_id, snapshot) VALUES (?, ?, ?)')
-      for (const row of rows) insert.run(String(row.id), DEMO_USER_ID, String(row.snapshot))
+      const rows = await this.queryAll('SELECT id, snapshot FROM orders')
+      for (const row of rows) {
+        await this.client.execute({
+          sql: 'INSERT OR IGNORE INTO user_orders (id, user_id, snapshot) VALUES (?, ?, ?)',
+          args: [String(row.id), DEMO_USER_ID, String(row.snapshot)],
+        })
+      }
     }
-    const hasConversation = this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'conversation'").get()
+    const hasConversation = await this.queryOne("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'conversation'")
     if (hasConversation) {
-      const row = this.db.prepare('SELECT state FROM conversation WHERE id = 1').get()
+      const row = await this.queryOne('SELECT state FROM conversation WHERE id = 1')
       if (row) {
-        this.db.prepare('INSERT OR IGNORE INTO user_conversations (user_id, state) VALUES (?, ?)')
-          .run(DEMO_USER_ID, String(row.state))
+        await this.client.execute({
+          sql: 'INSERT OR IGNORE INTO user_conversations (user_id, state) VALUES (?, ?)',
+          args: [DEMO_USER_ID, String(row.state)],
+        })
       }
     }
   }
 
-  private ensureUserState(userId: string, initialProfile?: Partial<FoodProfile>) {
+  private async ensureUserStateRaw(userId: string, initialProfile?: Partial<FoodProfile>) {
     const profile: FoodProfile = { ...defaultProfile(), ...(initialProfile ?? {}) }
     if (profileErrors({ ...profile, address: profile.address.trim() || 'Demo' }).length) {
       throw new Error('Invalid food preferences.')
     }
-    this.db.prepare('INSERT OR IGNORE INTO user_state (user_id, cart, profile, version) VALUES (?, ?, ?, 0)')
-      .run(userId, JSON.stringify(emptyCart()), JSON.stringify(profile))
+    await this.client.execute({
+      sql: 'INSERT OR IGNORE INTO user_state (user_id, cart, profile, version) VALUES (?, ?, ?, 0)',
+      args: [userId, JSON.stringify(emptyCart()), JSON.stringify(profile)],
+    })
   }
 
-  close() { this.db.close() }
+  close() { this.client.close() }
 
-  private toPublicUser(row: Record<string, unknown>): PublicUser {
+  private toPublicUser(row: SqlRow): PublicUser {
     return {
       id: String(row.id),
       email: String(row.email),
@@ -149,88 +217,107 @@ export class DemoStore implements CommerceStore {
     }
   }
 
-  createUser(input: { email: string; name: string; passwordHash: string; isEval?: boolean; profile?: Partial<FoodProfile> }, now = Date.now()): PublicUser {
+  async createUser(input: { email: string; name: string; passwordHash: string; isEval?: boolean; profile?: Partial<FoodProfile> }, now = Date.now()): Promise<PublicUser> {
+    await this.ready()
     const id = randomUUID()
     try {
-      this.db.prepare('INSERT INTO users (id, email, name, password_hash, is_eval, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(id, input.email, input.name, input.passwordHash, input.isEval ? 1 : 0, now)
+      await this.client.execute({
+        sql: 'INSERT INTO users (id, email, name, password_hash, is_eval, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        args: [id, input.email, input.name, input.passwordHash, input.isEval ? 1 : 0, now],
+      })
     } catch (error) {
       const message = error instanceof Error ? error.message : ''
-      if (message.includes('UNIQUE')) throw new Error('An account with this email already exists.')
+      if (message.includes('UNIQUE') || message.includes('SQLITE_CONSTRAINT')) {
+        throw new Error('An account with this email already exists.')
+      }
       throw error
     }
-    this.ensureUserState(id, input.profile)
+    await this.ensureUserStateRaw(id, input.profile)
     return { id, email: input.email, name: input.name, isEval: Boolean(input.isEval), createdAt: now }
   }
 
-  findUserByEmail(email: string): (PublicUser & { passwordHash: string }) | null {
-    const row = this.db.prepare('SELECT id, email, name, password_hash, is_eval, created_at FROM users WHERE email = ?').get(email)
+  async findUserByEmail(email: string): Promise<(PublicUser & { passwordHash: string }) | null> {
+    await this.ready()
+    const row = await this.queryOne('SELECT id, email, name, password_hash, is_eval, created_at FROM users WHERE email = ?', [email])
     if (!row) return null
     return { ...this.toPublicUser(row), passwordHash: String(row.password_hash) }
   }
 
-  getUser(userId: string): PublicUser | null {
-    const row = this.db.prepare('SELECT id, email, name, is_eval, created_at FROM users WHERE id = ?').get(userId)
+  async getUser(userId: string): Promise<PublicUser | null> {
+    await this.ready()
+    const row = await this.queryOne('SELECT id, email, name, is_eval, created_at FROM users WHERE id = ?', [userId])
     return row ? this.toPublicUser(row) : null
   }
 
-  createSession(userId: string, ttlMs = SESSION_TTL_MS, now = Date.now()) {
+  async createSession(userId: string, ttlMs = SESSION_TTL_MS, now = Date.now()) {
+    await this.ready()
     const token = createOpaqueToken('twg_s_')
     const expiresAt = now + ttlMs
-    this.db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
-      .run(hashToken(token), userId, expiresAt, now)
+    await this.client.execute({
+      sql: 'INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
+      args: [hashToken(token), userId, expiresAt, now],
+    })
     return { token, expiresAt }
   }
 
-  verifySession(token: string, now = Date.now()): PublicUser | null {
-    const row = this.db.prepare(`
+  async verifySession(token: string, now = Date.now()): Promise<PublicUser | null> {
+    await this.ready()
+    const row = await this.queryOne(`
       SELECT u.id, u.email, u.name, u.is_eval, u.created_at, s.expires_at
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ?
-    `).get(hashToken(token))
+    `, [hashToken(token)])
     if (!row || Number(row.expires_at) <= now) return null
     return this.toPublicUser(row)
   }
 
-  revokeSession(token: string) {
-    this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
+  async revokeSession(token: string) {
+    await this.ready()
+    await this.client.execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [hashToken(token)] })
   }
 
-  createEvalToken(userId: string, label = 'evaluation', ttlMs = EVAL_TOKEN_TTL_MS, now = Date.now()) {
+  async createEvalToken(userId: string, label = 'evaluation', ttlMs = EVAL_TOKEN_TTL_MS, now = Date.now()) {
+    await this.ready()
     const token = createOpaqueToken('twg_eval_')
     const expiresAt = now + ttlMs
-    this.db.prepare('INSERT INTO eval_tokens (token_hash, user_id, label, expires_at, created_at, revoked_at) VALUES (?, ?, ?, ?, ?, NULL)')
-      .run(hashToken(token), userId, label.slice(0, 64), expiresAt, now)
-    return { token, expiresAt, label: label.slice(0, 64) }
+    const cleanLabel = label.slice(0, 64)
+    await this.client.execute({
+      sql: 'INSERT INTO eval_tokens (token_hash, user_id, label, expires_at, created_at, revoked_at) VALUES (?, ?, ?, ?, ?, NULL)',
+      args: [hashToken(token), userId, cleanLabel, expiresAt, now],
+    })
+    return { token, expiresAt, label: cleanLabel }
   }
 
-  verifyEvalToken(token: string, now = Date.now()): { user: PublicUser; label: string; expiresAt: number } | null {
-    const row = this.db.prepare(`
+  async verifyEvalToken(token: string, now = Date.now()): Promise<{ user: PublicUser; label: string; expiresAt: number } | null> {
+    await this.ready()
+    const row = await this.queryOne(`
       SELECT u.id, u.email, u.name, u.is_eval, u.created_at, t.label, t.expires_at, t.revoked_at
       FROM eval_tokens t JOIN users u ON u.id = t.user_id
       WHERE t.token_hash = ?
-    `).get(hashToken(token))
+    `, [hashToken(token)])
     if (!row || row.revoked_at !== null || Number(row.expires_at) <= now) return null
     return { user: this.toPublicUser(row), label: String(row.label), expiresAt: Number(row.expires_at) }
   }
 
-  revokeEvalToken(token: string, now = Date.now()): boolean {
-    const result = this.db.prepare('UPDATE eval_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
-      .run(now, hashToken(token))
-    return Number(result.changes) > 0
+  async revokeEvalToken(token: string, now = Date.now()): Promise<boolean> {
+    await this.ready()
+    const result = await this.client.execute({
+      sql: 'UPDATE eval_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL',
+      args: [now, hashToken(token)],
+    })
+    return result.rowsAffected > 0
   }
 
-  resolveAuthToken(token: string, now = Date.now()): { user: PublicUser; kind: 'session' | 'eval'; expiresAt?: number } | null {
+  async resolveAuthToken(token: string, now = Date.now()): Promise<{ user: PublicUser; kind: 'session' | 'eval'; expiresAt?: number } | null> {
     if (token.startsWith('twg_eval_')) {
-      const evalAuth = this.verifyEvalToken(token, now)
+      const evalAuth = await this.verifyEvalToken(token, now)
       return evalAuth ? { user: evalAuth.user, kind: 'eval', expiresAt: evalAuth.expiresAt } : null
     }
-    const user = this.verifySession(token, now)
+    const user = await this.verifySession(token, now)
     return user ? { user, kind: 'session' } : null
   }
 
   forUser(userId: string): CommerceStore {
-    this.ensureUserState(userId)
     return {
       state: () => this.state(userId),
       updateProfile: (profile) => this.updateProfile(profile, userId),
@@ -246,100 +333,143 @@ export class DemoStore implements CommerceStore {
     }
   }
 
-  state(userId = DEMO_USER_ID) {
-    this.ensureUserState(userId)
-    const row = this.db.prepare('SELECT cart, profile, version FROM user_state WHERE user_id = ?').get(userId)!
+  async state(userId = DEMO_USER_ID) {
+    await this.ready()
+    await this.ensureUserStateRaw(userId)
+    const row = (await this.queryOne('SELECT cart, profile, version FROM user_state WHERE user_id = ?', [userId]))!
     return { cart: JSON.parse(String(row.cart)) as Cart, profile: JSON.parse(String(row.profile)) as FoodProfile, version: Number(row.version) }
   }
 
-  updateProfile(profile: FoodProfile, userId = DEMO_USER_ID) {
+  async updateProfile(profile: FoodProfile, userId = DEMO_USER_ID) {
+    await this.ready()
     const clean: FoodProfile = userId === DEMO_USER_ID
       ? { ...profile, address: '' }
       : { ...profile, address: (profile.address ?? '').trim().slice(0, 240) }
     if (profileErrors({ ...clean, address: clean.address || 'Demo' }).length) throw new Error('Invalid food preferences.')
-    this.ensureUserState(userId)
-    this.db.prepare('UPDATE user_state SET profile = ?, version = version + 1 WHERE user_id = ?')
-      .run(JSON.stringify(clean), userId)
+    await this.ensureUserStateRaw(userId)
+    await this.client.execute({
+      sql: 'UPDATE user_state SET profile = ?, version = version + 1 WHERE user_id = ?',
+      args: [JSON.stringify(clean), userId],
+    })
     return clean
   }
 
-  setQuantity(dishId: string, quantity: number, userId = DEMO_USER_ID) {
-    const state = this.state(userId)
+  async setQuantity(dishId: string, quantity: number, userId = DEMO_USER_ID) {
+    const state = await this.state(userId)
     const cart = setCartQuantity(state.cart, dishId, quantity, this.catalogue, state.profile)
-    this.db.prepare('UPDATE user_state SET cart = ?, version = version + 1 WHERE user_id = ?')
-      .run(JSON.stringify(cart), userId)
+    await this.client.execute({
+      sql: 'UPDATE user_state SET cart = ?, version = version + 1 WHERE user_id = ?',
+      args: [JSON.stringify(cart), userId],
+    })
     return cart
   }
 
-  clearCart(userId = DEMO_USER_ID) {
+  async clearCart(userId = DEMO_USER_ID) {
+    await this.ready()
     const cart = emptyCart()
-    this.ensureUserState(userId)
-    this.db.prepare('UPDATE user_state SET cart = ?, version = version + 1 WHERE user_id = ?')
-      .run(JSON.stringify(cart), userId)
+    await this.ensureUserStateRaw(userId)
+    await this.client.execute({
+      sql: 'UPDATE user_state SET cart = ?, version = version + 1 WHERE user_id = ?',
+      args: [JSON.stringify(cart), userId],
+    })
     return cart
   }
 
-  preview(now = Date.now(), userId = DEMO_USER_ID) {
-    const state = this.state(userId)
+  async preview(now = Date.now(), userId = DEMO_USER_ID) {
+    const state = await this.state(userId)
     const preview = previewCart(state.cart, this.catalogue, state.profile)
     if (preview.deliveryCityMismatch) throw new Error('Update your delivery city to match the restaurant before reviewing this order.')
     const confirmationId = randomUUID()
     const expiresAt = now + 5 * 60_000
-    this.db.prepare('INSERT INTO user_confirmations (id, user_id, cart_version, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)')
-      .run(confirmationId, userId, state.version, expiresAt)
+    await this.client.execute({
+      sql: 'INSERT INTO user_confirmations (id, user_id, cart_version, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)',
+      args: [confirmationId, userId, state.version, expiresAt],
+    })
     return { confirmation_id: confirmationId, expires_at: expiresAt, preview }
   }
 
-  place(confirmationId: string, extraConfirmed: boolean, now = Date.now(), userId = DEMO_USER_ID): DemoOrder {
-    this.db.exec('BEGIN IMMEDIATE')
+  async place(confirmationId: string, extraConfirmed: boolean, now = Date.now(), userId = DEMO_USER_ID): Promise<DemoOrder> {
+    await this.ready()
+    await this.ensureUserStateRaw(userId)
+    const tx = await this.client.transaction('write')
     try {
-      const confirmation = this.db.prepare('SELECT * FROM user_confirmations WHERE id = ? AND user_id = ?').get(confirmationId, userId)
-      const state = this.state(userId)
+      const confRes = await tx.execute({
+        sql: 'SELECT * FROM user_confirmations WHERE id = ? AND user_id = ?',
+        args: [confirmationId, userId],
+      })
+      const confirmation = confRes.rows[0] as unknown as SqlRow | undefined
+      const stateRes = await tx.execute({
+        sql: 'SELECT cart, profile, version FROM user_state WHERE user_id = ?',
+        args: [userId],
+      })
+      const stateRow = stateRes.rows[0] as unknown as SqlRow
+      const state = {
+        cart: JSON.parse(String(stateRow.cart)) as Cart,
+        profile: JSON.parse(String(stateRow.profile)) as FoodProfile,
+        version: Number(stateRow.version),
+      }
       if (!confirmation || confirmation.used_at !== null || Number(confirmation.expires_at) <= now ||
         Number(confirmation.cart_version) !== state.version) throw new Error('Review the current cart again before placing the order.')
       const preview = previewCart(state.cart, this.catalogue, state.profile)
       if (preview.deliveryCityMismatch) throw new Error('Update your delivery city to match the restaurant before placing this order.')
       if (preview.needsExtraConfirmation && !extraConfirmed) throw new Error('Confirm the total above ₹2,000 first.')
-      const order = { ...preview, id: randomUUID(), placedAt: now }
-      this.db.prepare('INSERT INTO user_orders (id, user_id, snapshot) VALUES (?, ?, ?)').run(order.id, userId, JSON.stringify(order))
-      this.db.prepare('UPDATE user_confirmations SET used_at = ? WHERE id = ? AND user_id = ?').run(now, confirmationId, userId)
-      this.clearCart(userId)
-      this.db.exec('COMMIT')
+      const order: DemoOrder = { ...preview, id: randomUUID(), placedAt: now }
+      await tx.execute({
+        sql: 'INSERT INTO user_orders (id, user_id, snapshot) VALUES (?, ?, ?)',
+        args: [order.id, userId, JSON.stringify(order)],
+      })
+      await tx.execute({
+        sql: 'UPDATE user_confirmations SET used_at = ? WHERE id = ? AND user_id = ?',
+        args: [now, confirmationId, userId],
+      })
+      await tx.execute({
+        sql: 'UPDATE user_state SET cart = ?, version = version + 1 WHERE user_id = ?',
+        args: [JSON.stringify(emptyCart()), userId],
+      })
+      await tx.commit()
       return order
     } catch (error) {
-      this.db.exec('ROLLBACK')
+      await tx.rollback()
       throw error
     }
   }
 
-  orders(userId = DEMO_USER_ID): DemoOrder[] {
-    return this.db.prepare('SELECT snapshot FROM user_orders WHERE user_id = ? ORDER BY rowid DESC').all(userId)
-      .map((row) => JSON.parse(String(row.snapshot)) as DemoOrder)
+  async orders(userId = DEMO_USER_ID): Promise<DemoOrder[]> {
+    await this.ready()
+    const rows = await this.queryAll('SELECT snapshot FROM user_orders WHERE user_id = ? ORDER BY rowid DESC', [userId])
+    return rows.map((row) => JSON.parse(String(row.snapshot)) as DemoOrder)
   }
 
-  track(id: string, now = Date.now(), userId = DEMO_USER_ID) {
-    const order = this.orders(userId).find((item) => item.id === id)
+  async track(id: string, now = Date.now(), userId = DEMO_USER_ID) {
+    const orders = await this.orders(userId)
+    const order = orders.find((item) => item.id === id)
     if (!order) throw new Error('Order not found.')
     return { order, status: demoOrderStatus(order, now) }
   }
 
-  cancel(id: string, now = Date.now(), userId = DEMO_USER_ID) {
-    const { order } = this.track(id, now, userId)
+  async cancel(id: string, now = Date.now(), userId = DEMO_USER_ID) {
+    const { order } = await this.track(id, now, userId)
     const cancelled = cancelDemoOrder(order, now)
-    this.db.prepare('UPDATE user_orders SET snapshot = ? WHERE id = ? AND user_id = ?')
-      .run(JSON.stringify(cancelled), id, userId)
+    await this.client.execute({
+      sql: 'UPDATE user_orders SET snapshot = ? WHERE id = ? AND user_id = ?',
+      args: [JSON.stringify(cancelled), id, userId],
+    })
     return { order: cancelled, status: 'CANCELLED' as const }
   }
 
-  conversation<T>(fallback: T, userId = DEMO_USER_ID): T {
-    this.ensureUserState(userId)
-    const row = this.db.prepare('SELECT state FROM user_conversations WHERE user_id = ?').get(userId)
+  async conversation<T>(fallback: T, userId = DEMO_USER_ID): Promise<T> {
+    await this.ready()
+    await this.ensureUserStateRaw(userId)
+    const row = await this.queryOne('SELECT state FROM user_conversations WHERE user_id = ?', [userId])
     return row ? JSON.parse(String(row.state)) as T : fallback
   }
 
-  saveConversation(state: unknown, userId = DEMO_USER_ID) {
-    this.ensureUserState(userId)
-    this.db.prepare('INSERT OR REPLACE INTO user_conversations (user_id, state) VALUES (?, ?)')
-      .run(userId, JSON.stringify(state))
+  async saveConversation(state: unknown, userId = DEMO_USER_ID) {
+    await this.ready()
+    await this.ensureUserStateRaw(userId)
+    await this.client.execute({
+      sql: 'INSERT OR REPLACE INTO user_conversations (user_id, state) VALUES (?, ?)',
+      args: [userId, JSON.stringify(state)],
+    })
   }
 }
